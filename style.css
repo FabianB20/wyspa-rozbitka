@@ -1,0 +1,168 @@
+:root {
+  color-scheme: dark;
+  --ink: #e9eee2;
+  --muted: #9eafa3;
+  --dim: #70877d;
+  --panel: #183c39;
+  --panel-deep: #12312f;
+  --line: rgba(204, 221, 193, .13);
+  --accent: #e3b766;
+  --green: #94ba84;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  color: var(--ink);
+  background: #102a2b;
+  font: 14px/1.45 'DM Sans', 'Segoe UI', sans-serif;
+}
+button { font: inherit; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.game-shell { width: min(1500px, 100%); margin: 0 auto; padding: 0 34px 18px; }
+.topbar { height: 68px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); }
+.brand { display:flex; gap:11px; align-items:center; color:var(--ink); text-decoration:none; font-size:11px; letter-spacing:.16em; font-weight:500; }
+.brand b { color:#b6cba8; font-weight:700; }
+.brand-mark { width:28px; height:28px; display:grid; place-items:center; color:#193a32; background:var(--accent); border-radius:50%; font-size:16px; }
+.top-actions { display:flex; align-items:center; gap:9px; }
+.day-clock, .small-button, .footer, .section-heading, .hotbar-heading, .eyebrow { font-family:'DM Mono', monospace; letter-spacing:.06em; }
+.day-clock { color:#cfdbc9; font-size:11px; padding-right:11px; }
+.small-button { color:#c3d0c3; background:transparent; border:1px solid var(--line); border-radius:4px; padding:7px 12px; cursor:pointer; font-size:10px; transition:.2s; }
+.small-button:hover { color:#fff; border-color:#8ba68c; background:#ffffff0b; }
+.game-layout { display:grid; grid-template-columns:minmax(0, 1fr) 310px; gap:18px; padding-top:19px; }
+.scene-column { min-width:0; }
+.scene-frame { position:relative; height:clamp(440px, calc(100vh - 205px), 790px); min-height:440px; overflow:hidden; isolation:isolate; border:1px solid #6b8a7057; border-radius:7px; background:#173d3c; box-shadow:0 18px 50px #061a1b66; }
+#game-canvas { display:block; width:100%; height:100%; }
+.scene-vignette { pointer-events:none; position:absolute; inset:0; box-shadow:inset 0 0 110px #061a1a46; }
+.bottom-strip { min-height:70px; display:flex; align-items:center; justify-content:space-between; gap:14px; padding:9px 5px 0; }
+.objective { display:flex; align-items:center; gap:12px; }
+.objective-icon { display:grid; place-items:center; width:33px; height:33px; border:1px solid #e3b76675; border-radius:50%; color:var(--accent); font-size:20px; }
+.objective small { display:block; color:var(--accent); font:9px 'DM Mono',monospace; letter-spacing:.12em; }
+.objective strong { display:block; margin-top:3px; font-size:12px; font-weight:500; color:#d5e0d1; }
+.context-hint { color:#9eafa3; font:10px 'DM Mono',monospace; text-align:right; }
+.side-panel { display:flex; flex-direction:column; gap:0; background:var(--panel); border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+.side-panel section { padding:17px 17px 16px; border-bottom:1px solid var(--line); }
+.side-panel section:last-child { border-bottom:0; }
+.section-heading { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:15px; color:#b8c9b8; font-size:9px; }
+.weather-label { color:#e4c47f; font-size:8px; }
+.need-row { display:grid; grid-template-columns:78px 1fr 24px; align-items:center; gap:8px; margin:10px 0; }
+.need-label { color:#c3d0c3; font-size:11px; white-space:nowrap; }
+.need-label span { display:inline-block; width:16px; color:#d3b37a; }
+.meter { height:5px; background:#0d2928; border-radius:8px; overflow:hidden; }
+.meter-fill { height:100%; border-radius:8px; transition:width .25s, background-color .25s; }
+.health-fill { background:#e48770; }
+.hunger-fill { background:#d8b962; }
+.thirst-fill { background:#78b8b2; }
+.need-row b { color:#e1e9dd; text-align:right; font:10px 'DM Mono',monospace; }
+.status-note { margin:13px 0 0; color:#92a79a; font-size:10px; }
+.tool-status, .craft-count { color:#859b8d; font-size:8px; }
+.inventory-list { min-height:89px; display:grid; grid-template-columns:1fr 1fr; gap:5px 10px; }
+.inventory-item { display:flex; align-items:center; justify-content:space-between; padding:4px 7px; color:#c6d3c6; background:#ffffff08; border-radius:3px; font-size:10px; }
+.inventory-item.usable { cursor:pointer; outline:1px solid #e3b76662; }
+.inventory-item.usable:hover { background:#e3b76619; }
+.inventory-item span:first-child { display:flex; align-items:center; gap:6px; }
+.inventory-item b { font:10px 'DM Mono',monospace; color:#e5c27c; }
+.item-icon { width:15px; text-align:center; color:#d7c08d; font-size:12px; }
+.hotbar-heading { display:flex; justify-content:space-between; margin:15px 0 8px; color:#91a797; font-size:8px; letter-spacing:.03em; }
+.hotbar { display:grid; grid-template-columns:repeat(5, 1fr); gap:5px; }
+.hotbar-slot { position:relative; display:grid; place-items:center; height:42px; padding:3px 1px; border:1px solid #ffffff17; border-radius:4px; background:#102f2d80; color:#d7dfd4; cursor:pointer; }
+.hotbar-slot.selected { border-color:var(--accent); box-shadow:inset 0 0 0 1px #e3b76640; background:#d7a94b18; }
+.hotbar-slot:disabled { opacity:.42; cursor:default; }
+.hotbar-key { position:absolute; top:2px; left:4px; color:#92a598; font:8px 'DM Mono',monospace; }
+.hotbar-emoji { font-size:15px; line-height:17px; }
+.hotbar-count { position:absolute; right:4px; bottom:1px; color:#e5c27c; font:8px 'DM Mono',monospace; }
+.secondary-button { width:100%; border:1px solid #ffffff24; background:#ffffff0a; color:#d9e2d6; border-radius:4px; cursor:pointer; }
+.secondary-button:hover { border-color:#a1bb94; background:#ffffff12; }
+.use-button { margin-top:8px; padding:7px; font-size:10px; }
+.recipe-list { display:flex; flex-direction:column; gap:6px; }
+.recipe-card { display:flex; align-items:center; gap:9px; width:100%; min-height:50px; padding:6px 8px; border:1px solid #ffffff10; border-radius:4px; background:#102f2d8a; color:#dbe4d7; text-align:left; cursor:pointer; transition:.15s; }
+.recipe-card:hover:not(:disabled) { background:#ffffff10; border-color:#a5bd91; transform:translateY(-1px); }
+.recipe-card:disabled { opacity:.45; cursor:not-allowed; }
+.recipe-icon { display:grid; place-items:center; flex:0 0 28px; width:28px; height:28px; border-radius:4px; color:#a6c58e; background:#a6c58e18; font-size:20px; }
+.fire-icon { color:#e9a365; background:#e9a36517; }
+.signal-icon { color:var(--accent); background:#e3b76620; }
+.recipe-copy { display:flex; flex:1; flex-direction:column; gap:2px; min-width:0; }
+.recipe-copy b { font-size:10px; font-weight:600; }
+.recipe-copy small { overflow:hidden; color:#8fa296; font-size:8px; white-space:nowrap; text-overflow:ellipsis; }
+.recipe-arrow { color:#95ae89; font-size:16px; }
+.craft-note { margin:11px 0 0; color:#91a598; font-size:9px; line-height:1.55; }
+kbd { padding:1px 4px; color:#ead097; border:1px solid #ffffff26; border-radius:3px; font:9px 'DM Mono',monospace; }
+.footer { display:flex; justify-content:space-between; padding:12px 3px 0; color:#637b72; font-size:8px; letter-spacing:.1em; }
+.overlay { position:absolute; z-index:5; inset:0; display:grid; place-items:center; padding:20px; background:linear-gradient(100deg,#0d2927e8 0%,#123531c9 52%,#102d2b88 100%); backdrop-filter:blur(3px); }
+.overlay[hidden] { display:none; }
+.dialog { width:min(430px, 100%); padding:28px; border:1px solid #d5e0c52d; border-radius:7px; background:#183b38ec; box-shadow:0 20px 70px #071a1a80; }
+.title-dialog { margin-right:auto; margin-left:clamp(0px, 4vw, 58px); }
+.eyebrow { display:block; color:var(--accent); font-size:9px; letter-spacing:.16em; }
+.dialog h1, .dialog h2 { margin:15px 0 12px; font:600 45px/.98 'Playfair Display', Georgia, serif; letter-spacing:-.03em; }
+.dialog h1 em, .dialog h2 em { color:#dfbc76; }
+.dialog h2 { font-size:34px; }
+.dialog p { max-width:355px; color:#b3c4b8; font-size:12px; line-height:1.7; }
+.primary-button { display:flex; align-items:center; justify-content:space-between; gap:20px; min-width:220px; margin-top:22px; padding:12px 15px; border:0; border-radius:4px; color:#17332e; background:#e2bb70; font-weight:700; font-size:11px; cursor:pointer; transition:.15s; }
+.primary-button:hover { background:#f0cb82; transform:translateY(-1px); }
+.text-button { display:block; margin-top:12px; padding:5px 0; border:0; background:none; color:#bdcbbd; font-size:10px; cursor:pointer; text-decoration:underline; text-decoration-color:#8ea28d77; text-underline-offset:3px; }
+.text-button:hover { color:#fff; }
+.title-controls { display:flex; align-items:center; gap:7px; margin-top:24px; color:#e0c27e; font:9px 'DM Mono',monospace; }
+.title-controls i { margin-right:6px; color:#8ca296; font:normal 8px 'DM Sans',sans-serif; }
+.compact-dialog { margin:0 auto; }
+.victory-dialog { text-align:center; }
+.victory-dialog .primary-button { justify-content:center; margin-right:auto; margin-left:auto; }
+.toast { position:absolute; z-index:4; top:18px; left:50%; max-width:calc(100% - 32px); padding:8px 13px; border:1px solid #d8c08466; border-radius:4px; color:#f0dfb5; background:#173b36ed; font-size:11px; opacity:0; transform:translate(-50%, -8px); pointer-events:none; transition:.2s; }
+.toast.visible { opacity:1; transform:translate(-50%, 0); }
+.touch-controls { display:none; position:absolute; z-index:2; right:14px; bottom:14px; left:14px; align-items:flex-end; justify-content:space-between; pointer-events:none; }
+.dpad { position:relative; width:112px; height:104px; pointer-events:auto; }
+.dpad button { position:absolute; width:34px; height:34px; padding:0; border:1px solid #e2e8d576; border-radius:7px; color:#eff3e8; background:#183c37b8; touch-action:none; }
+.dpad button:nth-child(1) { top:0; left:39px; }
+.dpad button:nth-child(2) { top:35px; left:3px; }
+.dpad button:nth-child(3) { top:70px; left:39px; }
+.dpad button:nth-child(4) { top:35px; left:75px; }
+.touch-action { width:61px; height:61px; border:1px solid #e2bb70b0; border-radius:50%; color:#f4d18c; background:#183c37d9; font:17px 'DM Mono',monospace; pointer-events:auto; touch-action:manipulation; }
+.touch-action small { font-size:7px; }
+
+@media (max-width: 900px) {
+  .game-shell { padding-right:18px; padding-left:18px; }
+  .game-layout { grid-template-columns:minmax(0, 1fr) 270px; gap:12px; }
+  .side-panel section { padding:14px 12px; }
+  .need-row { grid-template-columns:72px 1fr 21px; gap:6px; }
+}
+@media (max-width: 690px) {
+  .game-shell { padding:0 10px 12px; }
+  .topbar { height:55px; }
+  .day-clock { font-size:9px; padding-right:2px; }
+  .small-button { padding:6px 8px; font-size:9px; }
+  .game-layout { display:flex; flex-direction:column; gap:10px; padding-top:10px; }
+  .scene-frame { height:min(64vh, 570px); min-height:390px; }
+  .side-panel { display:grid; grid-template-columns:1fr 1fr; }
+  .side-panel section { padding:12px; }
+  .side-panel .status-section { grid-column:1 / -1; }
+  .side-panel .inventory-section { border-right:1px solid var(--line); border-bottom:0; }
+  .side-panel .craft-section { border-bottom:0; }
+  .status-section { display:grid; grid-template-columns:1fr 1fr; column-gap:15px; }
+  .status-section .section-heading, .status-note { grid-column:1/-1; }
+  .status-section .section-heading { margin-bottom:7px; }
+  .need-row { margin:5px 0; }
+  .inventory-list { min-height:75px; grid-template-columns:1fr; gap:3px; }
+  .inventory-item { padding:3px 5px; }
+  .hotbar-heading { flex-direction:column; gap:2px; margin-top:10px; }
+  .hotbar-slot { height:37px; }
+  .recipe-card { min-height:47px; gap:5px; padding:5px; }
+  .recipe-icon { flex-basis:23px; width:23px; height:24px; }
+  .recipe-copy b { font-size:9px; }
+  .recipe-copy small { font-size:7px; }
+  .bottom-strip { min-height:57px; }
+  .context-hint { max-width:43%; font-size:8px; }
+  .objective strong { max-width:230px; font-size:10px; }
+  .footer { font-size:7px; }
+  .touch-controls { display:flex; }
+}
+@media (max-width: 420px) {
+  .brand { gap:6px; font-size:9px; }
+  .brand-mark { width:24px; height:24px; }
+  .top-actions { gap:5px; }
+  .scene-frame { min-height:365px; }
+  .title-dialog { padding:22px; }
+  .dialog h1 { font-size:39px; }
+  .title-controls { gap:4px; font-size:8px; }
+  .title-controls i { margin-right:2px; }
+}

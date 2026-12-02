@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#123b3b">
+  <meta name="description" content="Samotny rozbitek, tajemnicza wyspa i droga do ratunku. Zagraj w przeglądarkowy survival 2D.">
+  <title>Wyspa Rozbitka — survival 2D</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <main class="game-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Wyspa Rozbitka — ekran główny">
+        <span class="brand-mark" aria-hidden="true">✦</span>
+        <span>WYSPA <b>ROZBITKA</b></span>
+      </a>
+      <div class="top-actions">
+        <span id="day-clock" class="day-clock">Dzień 1 · 08:00</span>
+        <button id="save-button" class="small-button" type="button" title="Zapisz grę (F5)">Zapisz</button>
+        <button id="menu-button" class="small-button" type="button" title="Pauza (Escape)">Pauza</button>
+      </div>
+    </header>
+
+    <section class="game-layout" aria-label="Gra">
+      <div class="scene-column">
+        <div class="scene-frame">
+          <canvas id="game-canvas" aria-label="Widok wyspy. Poruszaj się klawiszami WASD lub strzałkami."></canvas>
+          <div class="scene-vignette" aria-hidden="true"></div>
+          <div id="toast" class="toast" role="status" aria-live="polite"></div>
+          <div id="menu-overlay" class="overlay">
+            <div class="dialog title-dialog">
+              <span class="eyebrow">DZIENNIK ROZBITKA · 01</span>
+              <h1>Nie jesteś<br><em>na mapie.</em></h1>
+              <p>Fale wyrzuciły cię na brzeg nieznanej wyspy. Zbierz zapasy, zadbaj o siebie i rozpal sygnał, zanim ocean pochłonie ostatnią nadzieję.</p>
+              <button id="start-button" class="primary-button" type="button">Rozpocznij wyprawę <span aria-hidden="true">→</span></button>
+              <button id="continue-button" class="text-button" type="button" hidden>Wróć do zapisanej gry</button>
+              <div class="title-controls"><span>WASD / ↑↓←→</span><i>ruch</i><span>E</span><i>interakcja</i><span>Q</span><i>użyj przedmiotu</i></div>
+            </div>
+          </div>
+          <div id="pause-overlay" class="overlay" hidden>
+            <div class="dialog compact-dialog">
+              <span class="eyebrow">CHWILA ODDECHU</span>
+              <h2>Wyprawa wstrzymana</h2>
+              <p>Wyspa nigdzie nie ucieknie. No, prawie.</p>
+              <button id="resume-button" class="primary-button" type="button">Wracaj na brzeg</button>
+              <button id="main-menu-button" class="text-button" type="button">Zapisz i wróć do menu</button>
+            </div>
+          </div>
+          <div id="victory-overlay" class="overlay" hidden>
+            <div class="dialog compact-dialog victory-dialog">
+              <span class="eyebrow">SYGNAŁ ZOSTAŁ WYSŁANY</span>
+              <h2>Ocalenie jest<br><em>już blisko.</em></h2>
+              <p>Przetrwałeś na wyspie i rozpaliłeś ogień, który widać z daleka. Nad horyzontem pojawia się statek.</p>
+              <button id="victory-menu-button" class="primary-button" type="button">Wróć do menu</button>
+            </div>
+          </div>
+          <div id="death-overlay" class="overlay" hidden>
+            <div class="dialog compact-dialog">
+              <span class="eyebrow">KONIEC WYPRAWY</span>
+              <h2>Wyspa nie<br><em>wybacza.</em></h2>
+              <p>Głód lub pragnienie odebrały ci siły. Twoje zapisane zasoby pozostaną dostępne, jeśli zechcesz spróbować jeszcze raz.</p>
+              <button id="restart-button" class="primary-button" type="button">Rozpocznij nową wyprawę</button>
+              <button id="death-menu-button" class="text-button" type="button">Wróć do menu</button>
+            </div>
+          </div>
+          <div id="touch-controls" class="touch-controls" aria-label="Sterowanie dotykowe">
+            <div class="dpad">
+              <button type="button" data-move="up" aria-label="Idź w górę">▲</button>
+              <button type="button" data-move="left" aria-label="Idź w lewo">◀</button>
+              <button type="button" data-move="down" aria-label="Idź w dół">▼</button>
+              <button type="button" data-move="right" aria-label="Idź w prawo">▶</button>
+            </div>
+            <button id="touch-action" class="touch-action" type="button">E<br><small>AKCJA</small></button>
+          </div>
+        </div>
+        <div class="bottom-strip">
+          <div class="objective">
+            <span class="objective-icon" aria-hidden="true">⌖</span>
+            <div><small>CEL WYPRAWY</small><strong id="objective-text">Zbierz materiały na sygnał ratunkowy.</strong></div>
+          </div>
+          <div id="context-hint" class="context-hint">WASD lub strzałki · E interakcja</div>
+        </div>
+      </div>
+
+      <aside class="side-panel" aria-label="Ekwipunek i stan postaci">
+        <section class="status-section">
+          <div class="section-heading"><span>STAN POSTACI</span><span id="weather-label" class="weather-label">☀ SPOKOJNIE</span></div>
+          <div class="need-row"><div class="need-label"><span>♥</span> Zdrowie</div><div class="meter"><div id="health-meter" class="meter-fill health-fill"></div></div><b id="health-value">100</b></div>
+          <div class="need-row"><div class="need-label"><span>◒</span> Głód</div><div class="meter"><div id="hunger-meter" class="meter-fill hunger-fill"></div></div><b id="hunger-value">85</b></div>
+          <div class="need-row"><div class="need-label"><span>◉</span> Pragnienie</div><div class="meter"><div id="thirst-meter" class="meter-fill thirst-fill"></div></div><b id="thirst-value">75</b></div>
+          <p id="status-note" class="status-note">Odpoczywaj i pilnuj zapasów.</p>
+        </section>
+
+        <section class="inventory-section">
+          <div class="section-heading"><span>EKWIPUNEK</span><span id="tool-status" class="tool-status">Bez narzędzi</span></div>
+          <div id="inventory-list" class="inventory-list"></div>
+          <div class="hotbar-heading"><span>PODRĘCZNY PASEK</span><span>1–5 wybierz · Q użyj</span></div>
+          <div id="hotbar" class="hotbar"></div>
+          <button id="use-button" class="secondary-button use-button" type="button">Użyj: —</button>
+        </section>
+
+        <section class="craft-section">
+          <div class="section-heading"><span>RZEMIOSŁO</span><span class="craft-count">3 PLANY</span></div>
+          <div class="recipe-list">
+            <button class="recipe-card" data-recipe="axe" type="button">
+              <span class="recipe-icon">⌁</span><span class="recipe-copy"><b>Kamienny topór</b><small>3 drewna · 2 kamienie</small></span><span class="recipe-arrow">+</span>
+            </button>
+            <button class="recipe-card" data-recipe="campfire" type="button">
+              <span class="recipe-icon fire-icon">♨</span><span class="recipe-copy"><b>Ognisko</b><small>4 drewna · 3 kamienie</small></span><span class="recipe-arrow">+</span>
+            </button>
+            <button class="recipe-card signal-recipe" data-recipe="signal" type="button">
+              <span class="recipe-icon signal-icon">✦</span><span class="recipe-copy"><b>Zestaw sygnałowy</b><small>6 drewna · 4 włókna · 3 kamienie</small></span><span class="recipe-arrow">+</span>
+            </button>
+          </div>
+          <p class="craft-note">Podejdź do zasobu i naciśnij <kbd>E</kbd>, aby go zebrać. Topór zwiększa ilość drewna.</p>
+        </section>
+      </aside>
+    </section>
+    <footer class="footer"><span>PRZETRWAJ. ODKRYJ. WRÓĆ DO DOMU.</span><span>PROTOTYP 2D · ZAPIS LOKALNY</span></footer>
+  </main>
+</body>
+</html>
