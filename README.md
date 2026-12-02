@@ -52,3 +52,14 @@ README.md   — instrukcja uruchomienia i opis rozgrywki
 - Opcjonalny ambient i krótkie dźwięki Web Audio; ustawienia dźwięku są zapamiętywane osobno.
 - Nowe pola świata, mapy, stworzeń, dziennika i pogody migrują przy odczycie starszego zapisu; odkryte komórki mapy i dotychczasowe zasoby/postęp pozostają zachowane.
 - Interfejs dostosowuje się do mniejszych ekranów, udostępnia sterowanie dotykowe, osobne panele oraz zapamiętywane przypisania klawiszy.
+
+## Status projektu
+
+**Zrobione:** grywalna pętla przetrwania i ratunku; cztery biomy, proceduralna wyspa i grota; zbieranie, potrzeby, ekwipunek, crafting, ognisko i sygnał; zwierzęta oraz nocny przeciwnik; mapa, dziennik, zapis i migracja starszych zapisów. Interfejs ma osobne panele, sterowanie dotykowe i konfigurowalne klawisze, a przedmioty mają własne ikony i opisy.
+
+**Do dalszej pracy — nie blokuje uruchomienia obecnej gry:**
+
+- Dodać walkę gracza, obronę i unik; obecnie starcie z nocnym przeciwnikiem polega na unikaniu go i szukaniu bezpieczeństwa przy ognisku.
+- Rozszerzyć poruszanie o brodzenie lub pływanie; obecnie woda jest granicą wyspy, a postać nie ma mechaniki pływania.
+- Rozbudować zawartość i progresję na podstawie testów gry, np. o kolejne cele, receptury i warianty wyposażenia.
+- Dodać automatyczne testy przeglądarkowe oraz sprawdzić wydajność i obsługę dotyku na rzeczywistych urządzeniach mobilnych.
