@@ -1,28 +1,99 @@
 (() => {
   'use strict';
 
-  const WORLD = { width: 2400, height: 1700, cx: 1200, cy: 850, rx: 1050, ry: 735 };
+  const WORLD = { width: 3200, height: 2200, cx: 1600, cy: 1100, rx: 1450, ry: 980 };
   const GAME_MINUTES_PER_SECOND = 1.4;
   const SAVE_KEY = 'wyspa-rozbitka-save-v1';
+  const CONTROLS_KEY = 'wyspa-rozbitka-controls-v1';
+  const LEGACY_MAP_COLUMNS = 48;
+  const LEGACY_MAP_ROWS = 34;
+  const MAP_COLUMNS = 64;
+  const MAP_ROWS = 44;
+  const MAP_CELL_SIZE = 50;
+  const MAP_CELLS = MAP_COLUMNS * MAP_ROWS;
+  const MAX_MAP_MARKERS = 8;
   const START = { x: 1200, y: 1300 };
   const SPRING = { x: 1190, y: 865 };
   const SIGNAL = { x: 410, y: 900 };
+  const WRECK = { x: 1760, y: 550 };
+  const CAVE_ENTRY = { x: 835, y: 720 };
+  const CAVE = { columns: 29, rows: 19, tile: 40, width: 1160, height: 760 };
+  const CAVE_START = { x: 2.5 * CAVE.tile, y: 9.5 * CAVE.tile };
+  const CAVE_RELIC = { x: 26.5 * CAVE.tile, y: 6.5 * CAVE.tile };
+  const BIOMES = [
+    { id: 'shore', name: 'Plaża rozbitków', description: 'Słoneczny pas piasku przy brzegu.', color: '#d9bd7a' },
+    { id: 'forest', name: 'Tropikalny las', description: 'Ciepły las pełen drewna, owoców i śladów zwierząt.', color: '#4d8053' },
+    { id: 'highlands', name: 'Skaliste wzgórza', description: 'Kamieniste wzniesienia z widokiem na wyspę.', color: '#89917b' },
+    { id: 'marsh', name: 'Mgliste mokradła', description: 'Wilgotne zarośla i płytkie rozlewiska.', color: '#577c70' }
+  ];
+  const CREATURE_INFO = {
+    crab: { name: 'krab', journal: 'Kraby z plaży', text: 'Małe kraby przemykają po piasku i chowają się, gdy ktoś podejdzie zbyt blisko.' },
+    lizard: { name: 'jaszczurka', journal: 'Jaszczurki lasu', text: 'Szybkie jaszczurki wygrzewają się na kamieniach, po czym błyskawicznie uciekają w zarośla.' },
+    bird: { name: 'ptak', journal: 'Ptaki wzgórz', text: 'Ptaki krążą nad skalistymi wzgórzami i ostrzegają las swoim krótkim trelem.' }
+  };
+  const LANDMARKS = [
+    { id: 'base', name: 'Brzeg rozbitka', x: START.x, y: START.y, description: 'Piaszczysty brzeg, na który wyrzuciły cię fale.' },
+    { id: 'spring', name: 'Źródło w głębi wyspy', x: SPRING.x, y: SPRING.y, description: 'Czysta woda — bezpieczne miejsce na uzupełnienie sił.' },
+    { id: 'wreck', name: 'Wrak łodzi', x: WRECK.x, y: WRECK.y, description: 'Rozbita łódź skrywa zapasy i ślad poprzedniej wyprawy.' },
+    { id: 'signal', name: 'Punkt sygnałowy', x: SIGNAL.x, y: SIGNAL.y, description: 'Wysoki, odsłonięty brzeg. Idealne miejsce, by wezwać pomoc.' },
+    { id: 'cave', name: 'Wejście do groty', x: CAVE_ENTRY.x, y: CAVE_ENTRY.y, description: 'Wąskie pęknięcie w skale prowadzi pod wyspę. Z wnętrza dobiega głuchy, regularny szmer.' }
+  ];
   const HOTBAR_ITEMS = ['berries', 'coconut', 'water', 'fiber', 'wood'];
   const ITEM_INFO = {
-    wood: { label: 'Drewno', icon: '⌁' },
-    stone: { label: 'Kamień', icon: '◆' },
-    fiber: { label: 'Włókno', icon: '〰' },
-    berries: { label: 'Jagody', icon: '●' },
-    coconut: { label: 'Kokos', icon: '◉' },
-    water: { label: 'Woda', icon: '◒' },
-    campfireKit: { label: 'Zestaw ogniska', icon: '♨' },
-    signalKit: { label: 'Zestaw sygnałowy', icon: '✦' }
+    wood: { label: 'Drewno', icon: 'wood', category: 'Surowiec', description: 'Suche gałęzie i kawałki drewna do wytwarzania.' },
+    stone: { label: 'Kamień', icon: 'stone', category: 'Surowiec', description: 'Twardy materiał na narzędzia i ognisko.' },
+    fiber: { label: 'Włókno', icon: 'fiber', category: 'Surowiec', description: 'Giętkie włókno roślinne, przydatne do wiązania.' },
+    berries: { label: 'Jagody', icon: 'berries', category: 'Jedzenie', description: 'Słodkie owoce, które szybko zaspokajają głód.' },
+    coconut: { label: 'Kokos', icon: 'coconut', category: 'Jedzenie', description: 'Pożywienie i trochę płynu w jednej twardej łupinie.' },
+    water: { label: 'Woda', icon: 'water', category: 'Zaopatrzenie', description: 'Czysta woda do ugaszenia pragnienia.' },
+    crystal: { label: 'Kryształ', icon: 'crystal', category: 'Znalezisko', description: 'Chłodno świecący minerał z podziemnej groty.' },
+    axe: { label: 'Kamienny topór', icon: 'axe', category: 'Narzędzie', description: 'Wyposażony topór zwiększa ilość zbieranego drewna.' },
+    campfireKit: { label: 'Zestaw ogniska', icon: 'fire', category: 'Budowanie', description: 'Kliknij ten zestaw, by rozpalić ognisko w swoim miejscu.' },
+    signalKit: { label: 'Zestaw sygnałowy', icon: 'signal', category: 'Cel wyprawy', description: 'Zanieś go do punktu sygnałowego na zachodzie wyspy.' }
   };
   const RECIPES = {
     axe: { cost: { wood: 3, stone: 2 }, label: 'Kamienny topór' },
     campfire: { cost: { wood: 4, stone: 3 }, label: 'Ognisko' },
     signal: { cost: { wood: 6, fiber: 4, stone: 3 }, label: 'Zestaw sygnałowy' }
   };
+  const CONTROL_ACTIONS = [
+    { id: 'up', label: 'Ruch w górę', key: 'KeyW' },
+    { id: 'down', label: 'Ruch w dół', key: 'KeyS' },
+    { id: 'left', label: 'Ruch w lewo', key: 'KeyA' },
+    { id: 'right', label: 'Ruch w prawo', key: 'KeyD' },
+    { id: 'sprint', label: 'Sprint', key: 'ShiftLeft' },
+    { id: 'interact', label: 'Interakcja', key: 'KeyE' },
+    { id: 'use', label: 'Użyj przedmiotu', key: 'KeyQ' },
+    { id: 'inventory', label: 'Plecak', key: 'KeyI' },
+    { id: 'crafting', label: 'Rzemiosło', key: 'KeyC' },
+    { id: 'map', label: 'Mapa', key: 'KeyM' },
+    { id: 'journal', label: 'Dziennik', key: 'KeyJ' },
+    { id: 'pause', label: 'Pauza / zamknij panel', key: 'Escape' },
+    { id: 'save', label: 'Zapisz grę', key: 'F5' },
+    { id: 'slot1', label: 'Szybki pasek · 1', key: 'Digit1' },
+    { id: 'slot2', label: 'Szybki pasek · 2', key: 'Digit2' },
+    { id: 'slot3', label: 'Szybki pasek · 3', key: 'Digit3' },
+    { id: 'slot4', label: 'Szybki pasek · 4', key: 'Digit4' },
+    { id: 'slot5', label: 'Szybki pasek · 5', key: 'Digit5' }
+  ];
+  const DEFAULT_BINDINGS = Object.fromEntries(CONTROL_ACTIONS.map((action) => [action.id, action.key]));
+  const ITEM_ICON_PATHS = {
+    wood: '<path d="M7 8h15a4 4 0 0 1 0 8H7z"/><path d="M7 8v8M22 8v8M10 10v4M18 10v4"/><path d="M7 12H4"/>',
+    stone: '<path d="m16 4 9 5-2 12-10 5-9-6 2-11z"/><path d="m11 10 4 2-2 5M19 11l-4 1"/>',
+    fiber: '<path d="M6 24c-4-7 7-8 3-15-2-4 3-7 6-4 3 3-2 7 1 10s8 0 10 5"/><path d="M8 26c2-5 11-2 12-9"/>',
+    berries: '<path d="M16 8c-5-3-10 1-9 6 0 5 4 9 9 9s9-4 9-9c1-5-4-9-9-6z"/><path d="M16 8c-1-4 2-6 6-6-1 4-3 6-6 6z"/><path d="M11 13h.1M17 16h.1M13 20h.1"/>',
+    coconut: '<path d="M8 7c-5 4-5 12 0 17 4 4 12 4 16 0 4-5 3-13-2-17-4-3-10-3-14 0z"/><path d="M12 9c2-2 5-2 7-1"/><circle cx="12" cy="14" r="1"/><circle cx="18" cy="13" r="1"/><circle cx="15" cy="19" r="1"/>',
+    water: '<path d="M16 3C13 8 7 14 7 19a9 9 0 0 0 18 0c0-5-6-11-9-16z"/><path d="M12 20c1 2 3 3 5 3"/>',
+    crystal: '<path d="m16 3 10 8-7 17H9L2 11z"/><path d="m2 11 8 2 6-10 3 18M10 13l-1 15M10 13l9-2 7-1"/>',
+    axe: '<path d="M5 25 17 9"/><path d="M15 5c5-3 10-1 12 3l-7 7-6-4z"/><path d="m18 8 4 4"/>',
+    fire: '<path d="M6 22 25 22M8 26 23 26"/><path d="M16 21c-6-4-2-8 0-12 1 3 5 5 5 9 0 3-2 5-5 5z"/><path d="M16 21c-2-2-1-4 1-6 2 3 2 5-1 6z"/>',
+    signal: '<path d="M16 27V15"/><path d="M11 27h10"/><path d="M12 16h8l-1-6h-6z"/><path d="M10 7a9 9 0 0 1 12 0M6 3a15 15 0 0 1 20 0"/>'
+  };
+
+  function itemIconSvg(name) {
+    const paths = ITEM_ICON_PATHS[name] || ITEM_ICON_PATHS.stone;
+    return `<svg class="item-svg" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${paths}</g></svg>`;
+  }
 
   const canvas = document.getElementById('game-canvas');
   const ctx = canvas.getContext('2d');
@@ -31,23 +102,39 @@
     menu: $('menu-overlay'), pause: $('pause-overlay'), victory: $('victory-overlay'), death: $('death-overlay'),
     start: $('start-button'), continue: $('continue-button'), resume: $('resume-button'),
     menuButton: $('menu-button'), mainMenu: $('main-menu-button'), save: $('save-button'),
+    inventoryButton: $('inventory-button'), craftButton: $('craft-button'), settingsButton: $('settings-button'),
+    menuSettings: $('menu-settings-button'), pauseSettings: $('pause-settings-button'),
+    panelOverlay: $('panel-overlay'), inventoryPanel: $('inventory-panel'), craftingPanel: $('crafting-panel'),
+    settingsPanel: $('settings-panel'), keybindList: $('keybind-list'), resetControls: $('reset-controls'),
+    seedInput: $('seed-input'), worldSeed: $('world-seed'), hotbar: $('hotbar'),
     victoryMenu: $('victory-menu-button'), restart: $('restart-button'), deathMenu: $('death-menu-button'),
     use: $('use-button'), touchAction: $('touch-action'),
+    mapButton: $('map-button'), journalButton: $('journal-button'), atlas: $('atlas-overlay'),
+    atlasClose: $('atlas-close'), mapTab: $('map-tab'), journalTab: $('journal-tab'),
+    mapView: $('map-view'), journalView: $('journal-view'), mapCanvas: $('world-map'),
+    mapInfo: $('map-info'), mapProgress: $('map-progress'), mapWeather: $('map-weather'),
+    markerList: $('marker-list'), clearMarkers: $('clear-markers'), journalList: $('journal-list'),
+    journalCount: $('journal-count'), soundButton: $('sound-button'),
+    volumeSlider: $('volume-slider'), volumeValue: $('volume-value'),
     toast: $('toast'), context: $('context-hint'), objective: $('objective-text'),
     clock: $('day-clock'), inventory: $('inventory-list'), hotbar: $('hotbar'),
     healthMeter: $('health-meter'), hungerMeter: $('hunger-meter'), thirstMeter: $('thirst-meter'),
     healthValue: $('health-value'), hungerValue: $('hunger-value'), thirstValue: $('thirst-value'),
     statusNote: $('status-note'), toolStatus: $('tool-status'), weather: $('weather-label')
   };
+  const mapCtx = ui.mapCanvas.getContext('2d');
 
   let state = null;
   let nodes = [];
+  let caveFloors = new Uint8Array(CAVE.columns * CAVE.rows);
   let terrain = [];
   let groundDetails = [];
   let keys = new Set();
   let selectedSlot = 0;
   let paused = true;
   let lastFrame = 0;
+  let accumulator = 0;
+  const FIXED_STEP = 1 / 60;
   let lastHudUpdate = 0;
   let autosaveTimer = 0;
   let toastTimer = 0;
@@ -55,6 +142,29 @@
   let viewHeight = 0;
   let camera = { x: 0, y: 0 };
   let inventoryUiBuilt = false;
+  let atlasOpen = false;
+  let activePanel = null;
+  let panelReturnPaused = true;
+  let listeningForBinding = null;
+  let bindings = { ...DEFAULT_BINDINGS };
+  let atlasReturnFocus = null;
+  let audioEnabled = false;
+  let audioVolume = 0.28;
+  let audioContext = null;
+  let audioMaster = null;
+  let ambientSource = null;
+  let ambientGain = null;
+  let audioInitialized = false;
+  let particles = [];
+  let playerAnim = { moving: false, phase: 0, actionUntil: 0, stepClock: 0 };
+  let damageFlash = 0;
+  let mapScale = 1;
+  let mapOffset = { x: 0, y: 0 };
+  let mapDpr = 1;
+  let explorationClock = 0;
+  let lastTrailPosition = { ...START };
+  let lastMapSize = { width: 0, height: 0 };
+  let mapLandCellCount = 0;
   const inventoryRows = {};
   const hotbarButtons = [];
 
@@ -80,10 +190,58 @@
     return Math.hypot(dx, dy) < coastRadius(angle) - (margin || 0);
   }
 
+  function smoothstep(edge0, edge1, value) {
+    const t = clamp((value - edge0) / (edge1 - edge0), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
+  function biomeAt(x, y) {
+    if (Math.hypot(x - START.x, y - START.y) < 190) return BIOMES[0];
+    const dx = (x - WORLD.cx) / WORLD.rx;
+    const dy = (y - WORLD.cy) / WORLD.ry;
+    const coastDistance = Math.hypot(dx, dy) / coastRadius(Math.atan2(dy, dx));
+    if (coastDistance > 0.84) return BIOMES[0];
+    const highlandDistance = Math.hypot((x - 700) / 610, (y - 760) / 470);
+    const marshDistance = Math.hypot((x - 2390) / 570, (y - 1080) / 500);
+    const highlands = 1 - smoothstep(0.58, 1.12, highlandDistance);
+    const marsh = 1 - smoothstep(0.58, 1.12, marshDistance);
+    if (marsh > 0.48 && marsh > highlands) return BIOMES[3];
+    if (highlands > 0.48) return BIOMES[2];
+    return BIOMES[1];
+  }
+
+  function createWildlife(seed) {
+    const random = makeRandom(seed ^ 0xC2B2AE35);
+    const generated = [];
+    let attempts = 0;
+    while (generated.length < 24 && attempts < 600) {
+      attempts++;
+      const angle = random() * Math.PI * 2;
+      const radius = Math.sqrt(random()) * 0.96;
+      const x = WORLD.cx + Math.cos(angle) * WORLD.rx * radius;
+      const y = WORLD.cy + Math.sin(angle) * WORLD.ry * radius;
+      if (!insideIsland(x, y, 0.06) || Math.hypot(x - START.x, y - START.y) < 140) continue;
+      const biome = biomeAt(x, y);
+      if (biome.id === 'shore' && random() < 0.65) {
+        generated.push({ id: generated.length, type: 'crab', x, y, homeX: x, homeY: y, phase: random() * 6.28, flee: 0 });
+      } else if (biome.id === 'highlands' && random() < 0.72) {
+        generated.push({ id: generated.length, type: 'bird', x, y, homeX: x, homeY: y, phase: random() * 6.28, flee: 0 });
+      } else if (biome.id === 'forest' || biome.id === 'marsh') {
+        generated.push({ id: generated.length, type: 'lizard', x, y, homeX: x, homeY: y, phase: random() * 6.28, flee: 0 });
+      }
+    }
+    return generated;
+  }
+
+  function isNight() {
+    const minutes = (8 * 60 + state.elapsed * GAME_MINUTES_PER_SECOND) % (24 * 60);
+    return minutes >= 20 * 60 || minutes < 5 * 60;
+  }
+
   function createTerrain(seed) {
     const random = makeRandom(seed ^ 0xA13F2C9B);
     terrain = [];
-    for (let i = 0; i < 520; i++) {
+    for (let i = 0; i < 760; i++) {
       const angle = random() * Math.PI * 2;
       const radius = Math.sqrt(random()) * 0.91;
       const x = WORLD.cx + Math.cos(angle) * WORLD.rx * radius;
@@ -91,7 +249,7 @@
       if (insideIsland(x, y, 0.025)) terrain.push({ x, y, size: 1 + random() * 2, shade: Math.floor(random() * 4) });
     }
     groundDetails = [];
-    for (let i = 0; i < 220; i++) {
+    for (let i = 0; i < 340; i++) {
       const angle = random() * Math.PI * 2;
       const radius = Math.sqrt(random()) * 0.94;
       const x = WORLD.cx + Math.cos(angle) * WORLD.rx * radius;
@@ -105,36 +263,132 @@
     const generated = [];
     const types = ['palm', 'palm', 'tree', 'tree', 'bush', 'bush', 'bush', 'rock', 'rock', 'fiber'];
     let attempts = 0;
-    while (generated.length < 105 && attempts < 1200) {
+    while (generated.length < 165 && attempts < 1800) {
       attempts++;
       const angle = random() * Math.PI * 2;
-      const radius = Math.sqrt(random()) * 0.82;
+      const radius = Math.sqrt(random()) * 0.9;
       const x = WORLD.cx + Math.cos(angle) * WORLD.rx * radius;
       const y = WORLD.cy + Math.sin(angle) * WORLD.ry * radius;
       if (!insideIsland(x, y, 0.13) || Math.hypot(x - START.x, y - START.y) < 105 ||
           Math.hypot(x - SPRING.x, y - SPRING.y) < 90 || Math.hypot(x - SIGNAL.x, y - SIGNAL.y) < 90) continue;
+      if (Math.hypot(x - CAVE_ENTRY.x, y - CAVE_ENTRY.y) < 90) continue;
       if (generated.some((node) => Math.hypot(node.x - x, node.y - y) < 62)) continue;
-      generated.push({ id: generated.length, x, y, type: types[Math.floor(random() * types.length)], harvested: false });
+      const biome = biomeAt(x, y);
+      const pool = biome.id === 'highlands' ? ['rock', 'rock', 'fiber', 'tree', 'bush'] :
+        biome.id === 'marsh' ? ['bush', 'bush', 'fiber', 'tree', 'rock'] :
+          biome.id === 'shore' ? ['palm', 'palm', 'bush', 'rock', 'fiber'] : types;
+      generated.push({ id: generated.length, x, y, type: pool[Math.floor(random() * pool.length)], harvested: false });
     }
     return generated;
   }
 
+  function createCave(seed) {
+      const random = makeRandom(seed ^ 0x7F4A7C15);
+      const floors = new Uint8Array(CAVE.columns * CAVE.rows);
+      const carve = (x, y) => {
+        if (x >= 0 && x < CAVE.columns && y >= 0 && y < CAVE.rows) floors[y * CAVE.columns + x] = 1;
+      };
+      const room = (x, y, rx, ry) => {
+        for (let row = y - ry; row <= y + ry; row++) {
+          for (let column = x - rx; column <= x + rx; column++) carve(column, row);
+        }
+      };
+      const waypoints = [{ x: 2, y: 9 }, { x: 7, y: 9 }, { x: 7, y: 5 }, { x: 13, y: 5 },
+        { x: 13, y: 12 }, { x: 20, y: 12 }, { x: 20, y: 6 }, { x: 26, y: 6 }];
+      for (let index = 0; index < waypoints.length - 1; index++) {
+        let x = waypoints[index].x;
+        let y = waypoints[index].y;
+        const target = waypoints[index + 1];
+        carve(x, y);
+        while (x !== target.x || y !== target.y) {
+          const moveX = x !== target.x && (y === target.y || random() < 0.58);
+          if (moveX) x += Math.sign(target.x - x);
+          else y += Math.sign(target.y - y);
+          carve(x, y);
+        }
+        room(target.x, target.y, index % 2 ? 2 : 1, index % 2 ? 1 : 2);
+      }
+      const branches = [{ x: 7, y: 5 }, { x: 13, y: 12 }, { x: 20, y: 6 }];
+      for (const point of branches) {
+        const horizontal = random() < 0.5;
+        const direction = random() < 0.5 ? -1 : 1;
+        const length = 2 + Math.floor(random() * 3);
+        const end = { x: point.x, y: point.y };
+        for (let step = 1; step <= length; step++) {
+          if (horizontal) end.x += direction;
+          else end.y += direction;
+          carve(end.x, end.y);
+        }
+        room(end.x, end.y, 1, 1);
+      }
+      return floors;
+  }
+
+  function caveFloorAt(x, y, floors) {
+      const column = Math.floor(x / CAVE.tile);
+      const row = Math.floor(y / CAVE.tile);
+      return column >= 0 && column < CAVE.columns && row >= 0 && row < CAVE.rows &&
+        Boolean(floors[row * CAVE.columns + column]);
+  }
+
+  function createCaveNodes() {
+      return [
+        { id: 0, x: 6.5 * CAVE.tile, y: 9.5 * CAVE.tile, harvested: false },
+        { id: 1, x: 12.5 * CAVE.tile, y: 5.5 * CAVE.tile, harvested: false },
+        { id: 2, x: 18.5 * CAVE.tile, y: 12.5 * CAVE.tile, harvested: false },
+        { id: 3, x: 21.5 * CAVE.tile, y: 6.5 * CAVE.tile, harvested: false }
+      ];
+  }
+
   function newGame() {
-    const seed = Math.floor(Math.random() * 0x7fffffff);
+    const seedInput = ui.seedInput.value.trim();
+    const parsedSeed = Number(seedInput);
+    const seed = seedInput && Number.isFinite(parsedSeed)
+      ? Math.trunc(clamp(parsedSeed, 0, 0x7fffffff))
+      : Math.floor(Math.random() * 0x7fffffff);
     state = {
       seed,
       player: { ...START, health: 100, hunger: 84, thirst: 76 },
-      inventory: { wood: 0, stone: 0, fiber: 0, berries: 2, coconut: 1, water: 1, campfireKit: 0, signalKit: 0 },
+      inventory: { wood: 0, stone: 0, fiber: 0, berries: 2, coconut: 1, water: 1, campfireKit: 0, signalKit: 0, crystal: 0 },
       hasAxe: false,
+      location: 'surface',
+      caveReturn: null,
+      caveVisited: false,
+      caveRelicFound: false,
+      caveNodes: createCaveNodes(),
       fires: [],
+      mapSeen: new Array(MAP_CELLS).fill(0),
+      mapMarkers: [],
+      animals: createWildlife(seed),
+      observedCreatures: [],
+      discoveredBiomes: [],
+      lastHunterNight: 0,
+      nightHunter: null,
+      discoveredLocations: ['base'],
+      journal: [{ id: 'base', title: 'Brzeg rozbitka', text: 'Obudziłem się na brzegu pośród szczątków łodzi. Muszę znaleźć wodę i zebrać materiały na sygnał.', minute: 0 }],
+      trail: [],
+      searchedWreck: false,
+      weather: { type: 'clear', remaining: 90, flash: 0 },
       elapsed: 0,
       playTime: 0,
       won: false
     };
     nodes = createNodes(seed);
+    caveFloors = createCave(seed);
     createTerrain(seed);
+    revealAroundPlayer(235);
+    lastTrailPosition = { ...state.player };
     selectedSlot = 0;
+    particles = [];
+    damageFlash = 0;
+    playerAnim = { moving: false, phase: 0, actionUntil: 0, stepClock: 0 };
+    accumulator = 0;
     paused = false;
+    atlasOpen = false;
+    activePanel = null;
+    ui.panelOverlay.hidden = true;
+    ui.atlas.hidden = true;
+    ui.mapButton.setAttribute('aria-pressed', 'false');
     ui.menu.hidden = true;
     ui.pause.hidden = true;
     ui.victory.hidden = true;
@@ -159,9 +413,116 @@
       saved.player.health = clamp(Number(saved.player.health) || 0, 0, 100);
       saved.player.hunger = clamp(Number(saved.player.hunger) || 0, 0, 100);
       saved.player.thirst = clamp(Number(saved.player.thirst) || 0, 0, 100);
+      saved.player.facing = ['up', 'down', 'left', 'right'].includes(saved.player.facing) ? saved.player.facing : 'down';
+      saved.location = saved.location === 'cave' ? 'cave' : 'surface';
+      saved.caveReturn = saved.caveReturn && Number.isFinite(saved.caveReturn.x) &&
+        Number.isFinite(saved.caveReturn.y) && insideIsland(saved.caveReturn.x, saved.caveReturn.y)
+        ? { x: saved.caveReturn.x, y: saved.caveReturn.y } : { ...START };
+      saved.caveVisited = Boolean(saved.caveVisited);
+      saved.caveRelicFound = Boolean(saved.caveRelicFound);
+      saved.caveNodes = Array.isArray(saved.caveNodes)
+        ? saved.caveNodes.filter((node) => node && Number.isFinite(node.x) && Number.isFinite(node.y) &&
+          caveFloorAt(node.x, node.y, createCave(saved.seed)))
+          .slice(0, 4)
+          .map((node, index) => ({ id: index, x: node.x, y: node.y, harvested: Boolean(node.harvested) }))
+        : createCaveNodes();
+      if (saved.caveNodes.length !== 4) saved.caveNodes = createCaveNodes();
+      if (saved.location === 'cave' && !caveFloorAt(saved.player.x, saved.player.y, createCave(saved.seed))) {
+        saved.player.x = CAVE_START.x;
+        saved.player.y = CAVE_START.y;
+      }
       saved.elapsed = Number(saved.elapsed) || 0;
       saved.playTime = Number(saved.playTime) || 0;
       saved.fires = Array.isArray(saved.fires) ? saved.fires.filter((fire) => Number.isFinite(fire.x) && Number.isFinite(fire.y)) : [];
+      if (Array.isArray(saved.mapSeen) && saved.mapSeen.length === MAP_CELLS) {
+        saved.mapSeen = saved.mapSeen.map((cell) => cell ? 1 : 0);
+      } else {
+        const migrated = new Array(MAP_CELLS).fill(0);
+        if (Array.isArray(saved.mapSeen) && saved.mapSeen.length === LEGACY_MAP_COLUMNS * LEGACY_MAP_ROWS) {
+          for (let row = 0; row < LEGACY_MAP_ROWS; row++) {
+            for (let column = 0; column < LEGACY_MAP_COLUMNS; column++) {
+              migrated[row * MAP_COLUMNS + column] = saved.mapSeen[row * LEGACY_MAP_COLUMNS + column] ? 1 : 0;
+            }
+          }
+        }
+        saved.mapSeen = migrated;
+      }
+      if (saved.nodes.length < 165) {
+        const supplemental = createNodes(saved.seed);
+        let nextId = saved.nodes.reduce((maximum, node) => Math.max(maximum, Number(node.id) || 0), -1) + 1;
+        for (const candidate of supplemental) {
+          if (saved.nodes.length >= 165) break;
+          if (saved.nodes.some((node) => Math.hypot(node.x - candidate.x, node.y - candidate.y) < 62)) continue;
+          saved.nodes.push({ ...candidate, id: nextId++, harvested: false });
+        }
+      }
+      saved.mapMarkers = Array.isArray(saved.mapMarkers) ? saved.mapMarkers
+        .filter((marker) => Number.isFinite(marker.x) && Number.isFinite(marker.y) && insideIsland(marker.x, marker.y))
+        .slice(0, MAX_MAP_MARKERS)
+        .map((marker, index) => ({ x: marker.x, y: marker.y, name: `Znacznik ${index + 1}` })) : [];
+      saved.discoveredLocations = Array.isArray(saved.discoveredLocations)
+        ? [...new Set(saved.discoveredLocations.filter((id) => LANDMARKS.some((landmark) => landmark.id === id)))]
+        : [];
+      if (!saved.discoveredLocations.includes('base')) saved.discoveredLocations.unshift('base');
+      saved.journal = Array.isArray(saved.journal)
+        ? saved.journal.filter((entry) => entry && typeof entry.title === 'string' && typeof entry.text === 'string')
+          .slice(-80).map((entry) => ({
+            id: String(entry.id || 'note').slice(0, 32),
+            title: entry.title.slice(0, 80),
+            text: entry.text.slice(0, 300),
+            minute: Math.max(0, Number(entry.minute) || 0)
+          }))
+        : [];
+      if (!saved.journal.some((entry) => entry.id === 'base')) {
+        saved.journal.unshift({
+          id: 'base',
+          title: 'Brzeg rozbitka',
+          text: 'Obudziłem się na brzegu pośród szczątków łodzi. Muszę znaleźć wodę i zebrać materiały na sygnał.',
+          minute: 0
+        });
+      }
+      saved.discoveredBiomes = Array.isArray(saved.discoveredBiomes)
+        ? [...new Set(saved.discoveredBiomes.filter((id) => BIOMES.some((biome) => biome.id === id)))]
+        : [];
+      saved.observedCreatures = Array.isArray(saved.observedCreatures)
+        ? [...new Set(saved.observedCreatures.filter((id) => Object.prototype.hasOwnProperty.call(CREATURE_INFO, id)))]
+        : [];
+      saved.animals = Array.isArray(saved.animals)
+        ? saved.animals.filter((animal) => animal && Object.prototype.hasOwnProperty.call(CREATURE_INFO, animal.type) &&
+          Number.isFinite(animal.x) && Number.isFinite(animal.y) && insideIsland(animal.x, animal.y))
+          .slice(0, 40)
+          .map((animal, index) => ({
+            id: index,
+            type: animal.type,
+            x: animal.x,
+            y: animal.y,
+            homeX: clamp(Number(animal.homeX) || animal.x, 0, WORLD.width),
+            homeY: clamp(Number(animal.homeY) || animal.y, 0, WORLD.height),
+            phase: Number(animal.phase) || 0,
+            flee: Math.max(0, Number(animal.flee) || 0)
+          }))
+        : createWildlife(saved.seed);
+      saved.lastHunterNight = Math.max(0, Number(saved.lastHunterNight) || 0);
+      saved.nightHunter = saved.nightHunter && Number.isFinite(saved.nightHunter.x) &&
+        Number.isFinite(saved.nightHunter.y) && insideIsland(saved.nightHunter.x, saved.nightHunter.y) &&
+        ['stalk', 'warning', 'charge', 'retreat'].includes(saved.nightHunter.phase)
+        ? {
+          x: saved.nightHunter.x,
+          y: saved.nightHunter.y,
+          phase: saved.nightHunter.phase,
+          timer: clamp(Number(saved.nightHunter.timer) || 0, 0, 5),
+          attacks: Math.max(0, Number(saved.nightHunter.attacks) || 0),
+          phaseAngle: Number(saved.nightHunter.phaseAngle) || 0
+        }
+        : null;
+      saved.trail = Array.isArray(saved.trail)
+        ? saved.trail.filter((point) => Number.isFinite(point.x) && Number.isFinite(point.y) && insideIsland(point.x, point.y)).slice(-400)
+        : [];
+      saved.searchedWreck = Boolean(saved.searchedWreck);
+      const weatherTypes = ['clear', 'cloudy', 'rain', 'storm'];
+      saved.weather = saved.weather && weatherTypes.includes(saved.weather.type)
+        ? { type: saved.weather.type, remaining: clamp(Number(saved.weather.remaining) || 45, 5, 180), flash: 0 }
+        : { type: 'clear', remaining: 75, flash: 0 };
       return saved;
     } catch (error) {
       console.warn('Nie udało się odczytać zapisu gry.', error);
@@ -178,8 +539,15 @@
     }
     state = saved;
     nodes = saved.nodes;
+    caveFloors = createCave(saved.seed);
     createTerrain(saved.seed);
+    revealAroundPlayer(235);
+    lastTrailPosition = { ...state.player };
+    playerAnim = { moving: false, phase: 0, actionUntil: 0, stepClock: 0 };
+    accumulator = 0;
     paused = false;
+    activePanel = null;
+    ui.panelOverlay.hidden = true;
     ui.menu.hidden = true;
     ui.pause.hidden = true;
     if (state.won) {
@@ -192,7 +560,9 @@
       ui.death.hidden = false;
       return;
     }
+    discoverNearbyLandmarks();
     updateHud();
+    renderJournal();
     showToast('Wyprawa wznowiona.');
   }
 
@@ -212,6 +582,730 @@
     return Math.max(min, Math.min(max, value));
   }
 
+  function mapCellIndex(x, y) {
+    const column = Math.floor(x / MAP_CELL_SIZE);
+    const row = Math.floor(y / MAP_CELL_SIZE);
+    if (column < 0 || column >= MAP_COLUMNS || row < 0 || row >= MAP_ROWS) return -1;
+    return row * MAP_COLUMNS + column;
+  }
+
+  function isMapRevealed(x, y) {
+    const index = mapCellIndex(x, y);
+    return index >= 0 && Boolean(state && state.mapSeen[index]);
+  }
+
+  function revealAroundPlayer(radius) {
+    if (!state) return false;
+    const player = state.location === 'cave' && state.caveReturn
+      ? { ...state.player, x: state.caveReturn.x, y: state.caveReturn.y }
+      : state.player;
+    const centerColumn = Math.floor(player.x / MAP_CELL_SIZE);
+    const centerRow = Math.floor(player.y / MAP_CELL_SIZE);
+    const cellRadius = Math.ceil(radius / MAP_CELL_SIZE);
+    let changed = false;
+    for (let row = Math.max(0, centerRow - cellRadius); row <= Math.min(MAP_ROWS - 1, centerRow + cellRadius); row++) {
+      for (let column = Math.max(0, centerColumn - cellRadius); column <= Math.min(MAP_COLUMNS - 1, centerColumn + cellRadius); column++) {
+        const x = (column + 0.5) * MAP_CELL_SIZE;
+        const y = (row + 0.5) * MAP_CELL_SIZE;
+        const index = row * MAP_COLUMNS + column;
+        if (!state.mapSeen[index] && Math.hypot(x - player.x, y - player.y) <= radius && insideIsland(x, y, 0)) {
+          state.mapSeen[index] = 1;
+          changed = true;
+        }
+      }
+    }
+    return changed;
+  }
+
+  function addJournalEntry(id, title, text) {
+    if (!state || state.journal.some((entry) => entry.id === id)) return false;
+    state.journal.push({
+      id,
+      title,
+      text,
+      minute: Math.floor(8 * 60 + state.elapsed * GAME_MINUTES_PER_SECOND)
+    });
+    if (state.journal.length > 80) state.journal.shift();
+    return true;
+  }
+
+  function discoverLocation(landmark) {
+    if (!state || state.discoveredLocations.includes(landmark.id)) return;
+    state.discoveredLocations.push(landmark.id);
+    addJournalEntry(landmark.id, landmark.name, landmark.description);
+    showToast(`Odkryto miejsce: ${landmark.name}.`);
+    playSound('discover');
+    renderJournal();
+    if (atlasOpen) renderMap();
+    saveGame(false);
+  }
+
+  function discoverNearbyLandmarks() {
+    if (!state || state.location === 'cave') return;
+    for (const landmark of LANDMARKS) {
+      if (Math.hypot(state.player.x - landmark.x, state.player.y - landmark.y) < 105) {
+        discoverLocation(landmark);
+      }
+    }
+  }
+
+  function discoverCurrentBiome() {
+    if (!state) return;
+    const biome = biomeAt(state.player.x, state.player.y);
+    if (state.discoveredBiomes.includes(biome.id)) return;
+    state.discoveredBiomes.push(biome.id);
+    addJournalEntry(`biome-${biome.id}`, `Nowy obszar: ${biome.name}`, biome.description);
+    showToast(`Odkryto obszar: ${biome.name}.`);
+    playSound('discover');
+    renderJournal();
+    saveGame(false);
+  }
+
+  function loadAudioPreferences() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('wyspa-audio-v1') || 'null');
+      if (saved && typeof saved.enabled === 'boolean') audioEnabled = saved.enabled;
+      if (saved && Number.isFinite(saved.volume)) audioVolume = clamp(saved.volume, 0, 1);
+    } catch (error) {
+      console.warn('Nie udało się odczytać ustawień dźwięku.', error);
+    }
+    ui.volumeSlider.value = String(Math.round(audioVolume * 100));
+    ui.volumeValue.textContent = `${Math.round(audioVolume * 100)}%`;
+    updateSoundButton();
+  }
+
+  function saveAudioPreferences() {
+    try {
+      localStorage.setItem('wyspa-audio-v1', JSON.stringify({ enabled: audioEnabled, volume: audioVolume }));
+    } catch (error) {
+      console.warn('Nie udało się zapisać ustawień dźwięku.', error);
+    }
+  }
+
+  function loadControls() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CONTROLS_KEY) || 'null');
+      if (saved && saved.bindings && typeof saved.bindings === 'object') {
+        const claimed = new Set();
+        for (const action of CONTROL_ACTIONS) {
+          const code = saved.bindings[action.id];
+          if (typeof code === 'string' && code.length <= 24 && !claimed.has(code)) {
+            bindings[action.id] = code;
+            claimed.add(code);
+          }
+        }
+      }
+    } catch (error) {
+      console.warn('Nie udało się odczytać przypisań klawiszy.', error);
+    }
+    renderControlBindings();
+  }
+
+  function saveControls() {
+    try {
+      localStorage.setItem(CONTROLS_KEY, JSON.stringify({ bindings }));
+    } catch (error) {
+      console.warn('Nie udało się zapisać przypisań klawiszy.', error);
+      showToast('Nie udało się zapisać sterowania w pamięci przeglądarki.');
+    }
+  }
+
+  function keyLabel(code) {
+    if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+    if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+    if (/^Numpad[0-9]$/.test(code)) return `Num ${code.slice(6)}`;
+    return ({
+      ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
+      ShiftLeft: 'Lewy Shift', ShiftRight: 'Prawy Shift',
+      ControlLeft: 'Lewy Ctrl', ControlRight: 'Prawy Ctrl',
+      AltLeft: 'Lewy Alt', AltRight: 'Prawy Alt',
+      Space: 'Spacja', Escape: 'Esc', Enter: 'Enter',
+      Backspace: 'Backspace', Tab: 'Tab'
+    })[code] || code;
+  }
+
+  function renderControlBindings() {
+    ui.keybindList.replaceChildren(...CONTROL_ACTIONS.map((action) => {
+      const row = document.createElement('div');
+      row.className = 'keybind-row';
+      const label = document.createElement('span');
+      label.textContent = action.label;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.bind = action.id;
+      button.textContent = listeningForBinding === action.id ? 'Naciśnij…' : keyLabel(bindings[action.id]);
+      button.classList.toggle('listening', listeningForBinding === action.id);
+      button.setAttribute('aria-label', `${action.label}: ${keyLabel(bindings[action.id])}. Zmień przypisanie`);
+      button.addEventListener('click', () => {
+        listeningForBinding = action.id;
+        renderControlBindings();
+        ui.keybindList.querySelector(`[data-bind="${action.id}"]`).focus();
+      });
+      row.append(label, button);
+      return row;
+    }));
+  }
+
+  function assignBinding(code) {
+    if (!listeningForBinding) return false;
+    const actionId = listeningForBinding;
+    const action = CONTROL_ACTIONS.find((item) => item.id === actionId);
+    if (!action || !code || code === 'Unidentified') {
+      showToast('Nie udało się rozpoznać tego klawisza.');
+      return true;
+    }
+    if (['Tab', 'CapsLock', 'MetaLeft', 'MetaRight'].includes(code)) {
+      showToast('Wybierz zwykły klawisz zamiast klawisza systemowego.');
+      return true;
+    }
+    const conflict = CONTROL_ACTIONS.find((item) => item.id !== actionId && bindings[item.id] === code);
+    const previousCode = bindings[actionId];
+    if (conflict && !window.confirm(`${keyLabel(code)} jest już przypisany do „${conflict.label}”. Zamienić przypisania?`)) {
+      listeningForBinding = null;
+      renderControlBindings();
+      return true;
+    }
+    if (conflict) bindings[conflict.id] = previousCode;
+    bindings[actionId] = code;
+    listeningForBinding = null;
+    saveControls();
+    renderControlBindings();
+    showToast(`Zmieniono klawisz akcji „${action.label}”.`);
+    return true;
+  }
+
+  function actionDown(actionId) {
+    if (keys.has(bindings[actionId])) return true;
+    const arrowAlias = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }[actionId];
+    return Boolean(arrowAlias && bindings[actionId] === DEFAULT_BINDINGS[actionId] && keys.has(arrowAlias));
+  }
+
+  function openPanel(name) {
+    if (activePanel === name) {
+      closePanel();
+      return;
+    }
+    if (atlasOpen) closeAtlas();
+    if (name !== 'settings' && (!state || state.won || state.player.health <= 0)) {
+      showToast('Rozpocznij wyprawę, aby otworzyć ten panel.');
+      return;
+    }
+    if (!activePanel) panelReturnPaused = paused;
+    activePanel = name;
+    if (state) {
+      paused = true;
+      accumulator = 0;
+      keys.clear();
+    }
+    ui.panelOverlay.hidden = false;
+    ui.inventoryPanel.hidden = name !== 'inventory';
+    ui.craftingPanel.hidden = name !== 'crafting';
+    ui.settingsPanel.hidden = name !== 'settings';
+    if (name === 'settings') renderControlBindings();
+    const panel = name === 'inventory' ? ui.inventoryPanel : name === 'crafting' ? ui.craftingPanel : ui.settingsPanel;
+    requestAnimationFrame(() => panel.querySelector('.panel-close').focus());
+  }
+
+  function closePanel() {
+    if (!activePanel) return;
+    activePanel = null;
+    listeningForBinding = null;
+    ui.panelOverlay.hidden = true;
+    if (state) paused = panelReturnPaused;
+    keys.clear();
+    accumulator = 0;
+    if (state) saveGame(false);
+  }
+
+  function initializeAudio() {
+    const AudioContextType = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextType) return false;
+    if (audioInitialized) return true;
+
+    audioContext = new AudioContextType();
+    audioMaster = audioContext.createGain();
+    audioMaster.gain.value = 0;
+    audioMaster.connect(audioContext.destination);
+
+    const buffer = audioContext.createBuffer(1, audioContext.sampleRate * 2, audioContext.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let index = 0; index < samples.length; index++) {
+      samples[index] = (Math.random() * 2 - 1) * (0.55 + Math.sin(index / samples.length * Math.PI) * 0.45);
+    }
+    ambientSource = audioContext.createBufferSource();
+    ambientSource.buffer = buffer;
+    ambientSource.loop = true;
+    const filter = audioContext.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 330;
+    ambientGain = audioContext.createGain();
+    ambientGain.gain.value = 0.1;
+    ambientSource.connect(filter);
+    filter.connect(ambientGain);
+    ambientGain.connect(audioMaster);
+    ambientSource.start();
+    audioInitialized = true;
+    return true;
+  }
+
+  async function activateSavedAudio() {
+    if (!audioEnabled || audioInitialized) return;
+    if (!initializeAudio()) {
+      audioEnabled = false;
+      updateSoundButton();
+      return;
+    }
+    try {
+      await audioContext.resume();
+      updateSoundButton();
+    } catch (error) {
+      audioEnabled = false;
+      updateSoundButton();
+      saveAudioPreferences();
+      console.warn('Nie udało się uruchomić zapamiętanego dźwięku.', error);
+    }
+  }
+
+  function updateSoundButton() {
+    ui.soundButton.setAttribute('aria-pressed', String(audioEnabled));
+    ui.soundButton.setAttribute('aria-label', audioEnabled ? 'Wyłącz dźwięk' : 'Włącz dźwięk');
+    ui.soundButton.title = audioEnabled ? 'Dźwięk włączony' : 'Dźwięk wyłączony';
+    ui.soundButton.textContent = audioEnabled ? '♫ Dźwięk' : '♫ Wyciszony';
+    if (audioMaster && audioContext) {
+      audioMaster.gain.setTargetAtTime(audioEnabled ? audioVolume : 0, audioContext.currentTime, 0.08);
+    }
+  }
+
+  async function toggleAudio() {
+    if (!audioEnabled) {
+      if (!initializeAudio()) {
+        showToast('Ta przeglądarka nie obsługuje dźwięku Web Audio.');
+        return;
+      }
+      audioEnabled = true;
+      try {
+        await audioContext.resume();
+      } catch (error) {
+        audioEnabled = false;
+        showToast('Nie udało się uruchomić dźwięku w przeglądarce.');
+        console.warn('Nie udało się wznowić Web Audio.', error);
+      }
+    } else {
+      audioEnabled = false;
+    }
+    updateSoundButton();
+    saveAudioPreferences();
+    if (audioEnabled) playSound('discover');
+  }
+
+  function playSound(kind) {
+    if (!audioEnabled || !audioContext || audioContext.state !== 'running') return;
+    const notes = kind === 'collect' ? [520, 760] :
+      kind === 'craft' ? [390, 590, 790] :
+        kind === 'fire' ? [260, 390] :
+          kind === 'water' ? [640, 820] :
+            kind === 'discover' ? [490, 660, 880] :
+              kind === 'step' ? [165] : [450];
+    const start = audioContext.currentTime;
+    notes.forEach((frequency, index) => {
+      const oscillator = audioContext.createOscillator();
+      const envelope = audioContext.createGain();
+      const noteStart = start + index * 0.065;
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(frequency, noteStart);
+      envelope.gain.setValueAtTime(0.0001, noteStart);
+      const peak = kind === 'step' ? 0.018 : 0.065;
+      const duration = kind === 'step' ? 0.08 : 0.19;
+      envelope.gain.exponentialRampToValueAtTime(peak, noteStart + 0.025);
+      envelope.gain.exponentialRampToValueAtTime(0.0001, noteStart + duration);
+      oscillator.connect(envelope);
+      envelope.connect(audioMaster);
+      oscillator.start(noteStart);
+      oscillator.stop(noteStart + duration + 0.01);
+    });
+  }
+
+  function resizeMapCanvas() {
+    const rect = ui.mapCanvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    mapDpr = Math.min(window.devicePixelRatio || 1, 2);
+    ui.mapCanvas.width = Math.max(1, Math.round(rect.width * mapDpr));
+    ui.mapCanvas.height = Math.max(1, Math.round(rect.height * mapDpr));
+    mapCtx.setTransform(mapDpr, 0, 0, mapDpr, 0, 0);
+    lastMapSize = { width: rect.width, height: rect.height };
+    mapScale = Math.min(rect.width / WORLD.width, rect.height / WORLD.height);
+    mapOffset = {
+      x: (rect.width - WORLD.width * mapScale) / 2,
+      y: (rect.height - WORLD.height * mapScale) / 2
+    };
+  }
+
+  function mapPoint(x, y) {
+    return { x: mapOffset.x + x * mapScale, y: mapOffset.y + y * mapScale };
+  }
+
+  function renderMap() {
+    if (!state || !atlasOpen) return;
+    if (ui.mapCanvas.clientWidth !== lastMapSize.width || ui.mapCanvas.clientHeight !== lastMapSize.height) resizeMapCanvas();
+    const width = lastMapSize.width;
+    const height = lastMapSize.height;
+    if (!width || !height) return;
+    mapCtx.clearRect(0, 0, width, height);
+    const ocean = mapCtx.createLinearGradient(0, 0, width, height);
+    ocean.addColorStop(0, '#195b67');
+    ocean.addColorStop(1, '#113c49');
+    mapCtx.fillStyle = ocean;
+    mapCtx.fillRect(0, 0, width, height);
+    mapCtx.save();
+    mapCtx.translate(mapOffset.x, mapOffset.y);
+    mapCtx.scale(mapScale, mapScale);
+
+    mapCtx.beginPath();
+    for (let index = 0; index <= 180; index++) {
+      const angle = index / 180 * Math.PI * 2;
+      const radius = coastRadius(angle);
+      const x = WORLD.cx + Math.cos(angle) * WORLD.rx * radius;
+      const y = WORLD.cy + Math.sin(angle) * WORLD.ry * radius;
+      if (index === 0) mapCtx.moveTo(x, y);
+      else mapCtx.lineTo(x, y);
+    }
+    mapCtx.closePath();
+    mapCtx.fillStyle = '#d1b476';
+    mapCtx.fill();
+    mapCtx.beginPath();
+    for (let index = 0; index <= 180; index++) {
+      const angle = index / 180 * Math.PI * 2;
+      const radius = coastRadius(angle) * 0.94;
+      const x = WORLD.cx + Math.cos(angle) * WORLD.rx * radius;
+      const y = WORLD.cy + Math.sin(angle) * WORLD.ry * radius;
+      if (index === 0) mapCtx.moveTo(x, y);
+      else mapCtx.lineTo(x, y);
+    }
+    mapCtx.closePath();
+    mapCtx.fillStyle = '#5c8d5a';
+    mapCtx.fill();
+    mapCtx.fillStyle = '#8d967d';
+    mapCtx.beginPath(); mapCtx.ellipse(1640, 760, 110, 67, -0.22, 0, Math.PI * 2); mapCtx.fill();
+
+    for (let row = 0; row < MAP_ROWS; row++) {
+      for (let column = 0; column < MAP_COLUMNS; column++) {
+        const index = row * MAP_COLUMNS + column;
+        if (!state.mapSeen[index]) continue;
+        const x = (column + 0.5) * MAP_CELL_SIZE;
+        const y = (row + 0.5) * MAP_CELL_SIZE;
+        if (!insideIsland(x, y, 0)) continue;
+        mapCtx.fillStyle = `${biomeAt(x, y).color}66`;
+        mapCtx.fillRect(column * MAP_CELL_SIZE, row * MAP_CELL_SIZE, MAP_CELL_SIZE, MAP_CELL_SIZE);
+      }
+    }
+
+    for (const detail of terrain) {
+      if (!isMapRevealed(detail.x, detail.y)) continue;
+      mapCtx.fillStyle = ['#a8b97c55', '#d2bd7655', '#173f3850', '#e3d59b60'][detail.shade];
+      mapCtx.fillRect(detail.x - 7, detail.y - 7, 14, 14);
+    }
+    for (const node of nodes) {
+      if (!isMapRevealed(node.x, node.y) || node.harvested) continue;
+      mapCtx.fillStyle = node.type === 'rock' ? '#d2d3bb' :
+        node.type === 'bush' ? '#de8d7c' :
+          node.type === 'fiber' ? '#e5d28f' : '#244d3b';
+      mapCtx.beginPath();
+      mapCtx.arc(node.x, node.y, node.type === 'tree' || node.type === 'palm' ? 13 : 7, 0, Math.PI * 2);
+      mapCtx.fill();
+      if (node.type === 'tree' || node.type === 'palm') {
+        mapCtx.strokeStyle = '#b7c98a';
+        mapCtx.lineWidth = 2;
+        mapCtx.stroke();
+      }
+    }
+    if (state.trail.length > 1) {
+      mapCtx.beginPath();
+      let trailStarted = false;
+      for (const point of state.trail) {
+        if (!isMapRevealed(point.x, point.y)) {
+          trailStarted = false;
+          continue;
+        }
+        if (!trailStarted) mapCtx.moveTo(point.x, point.y);
+        else mapCtx.lineTo(point.x, point.y);
+        trailStarted = true;
+      }
+      mapCtx.strokeStyle = '#f1dda47a';
+      mapCtx.lineWidth = 2 / mapScale;
+      mapCtx.lineCap = 'round';
+      mapCtx.setLineDash([28 / mapScale, 16 / mapScale]);
+      mapCtx.stroke();
+      mapCtx.setLineDash([]);
+    }
+
+    for (const landmark of LANDMARKS) {
+      if (!isMapRevealed(landmark.x, landmark.y) || !state.discoveredLocations.includes(landmark.id)) continue;
+      mapCtx.fillStyle = landmark.id === 'signal' ? '#f0ce7d' : '#f0bb62';
+      mapCtx.beginPath();
+      mapCtx.arc(landmark.x, landmark.y, (landmark.id === 'base' ? 11 : 9) / mapScale, 0, Math.PI * 2);
+      mapCtx.fill();
+      mapCtx.strokeStyle = '#233b34';
+      mapCtx.lineWidth = 2 / mapScale;
+      mapCtx.stroke();
+      mapCtx.fillStyle = '#193732';
+      mapCtx.font = `bold ${12 / mapScale}px sans-serif`;
+      mapCtx.textAlign = 'center';
+      mapCtx.textBaseline = 'middle';
+      mapCtx.fillText(landmark.id === 'spring' ? '⌁' : landmark.id === 'wreck' ? '⚓' :
+        landmark.id === 'signal' ? '✦' : landmark.id === 'cave' ? '⌂' : '⌂', landmark.x, landmark.y + 1 / mapScale);
+    }
+    for (const marker of state.mapMarkers) {
+      if (!isMapRevealed(marker.x, marker.y)) continue;
+      mapCtx.fillStyle = '#e98472';
+      mapCtx.beginPath();
+      mapCtx.arc(marker.x, marker.y, 8 / mapScale, 0, Math.PI * 2);
+      mapCtx.fill();
+      mapCtx.fillStyle = '#fff4dc';
+      mapCtx.font = `bold ${13 / mapScale}px sans-serif`;
+      mapCtx.textAlign = 'center';
+      mapCtx.textBaseline = 'middle';
+      mapCtx.fillText('!', marker.x, marker.y);
+    }
+
+    const player = state.location === 'cave' && state.caveReturn
+      ? { ...state.player, x: state.caveReturn.x, y: state.caveReturn.y }
+      : state.player;
+    mapCtx.fillStyle = '#fff3a6';
+    mapCtx.shadowColor = '#ffe995';
+    mapCtx.shadowBlur = 12 / mapScale;
+    mapCtx.beginPath();
+    mapCtx.arc(player.x, player.y, 7 / mapScale, 0, Math.PI * 2);
+    mapCtx.fill();
+    mapCtx.shadowBlur = 0;
+    mapCtx.fillStyle = '#203b32';
+    mapCtx.beginPath();
+    mapCtx.arc(player.x, player.y, 3 / mapScale, 0, Math.PI * 2);
+    mapCtx.fill();
+    mapCtx.save();
+    mapCtx.translate(player.x, player.y);
+    mapCtx.rotate(({ up: -Math.PI / 2, right: 0, down: Math.PI / 2, left: Math.PI })[player.facing] || Math.PI / 2);
+    mapCtx.fillStyle = '#fff3a6';
+    mapCtx.beginPath();
+    mapCtx.moveTo(11 / mapScale, 0);
+    mapCtx.lineTo(1 / mapScale, -4 / mapScale);
+    mapCtx.lineTo(1 / mapScale, 4 / mapScale);
+    mapCtx.closePath();
+    mapCtx.fill();
+    mapCtx.restore();
+
+    mapCtx.restore();
+    for (let row = 0; row < MAP_ROWS; row++) {
+      for (let column = 0; column < MAP_COLUMNS; column++) {
+        const index = row * MAP_COLUMNS + column;
+        if (state.mapSeen[index]) continue;
+        const x = (column + 0.5) * MAP_CELL_SIZE;
+        const y = (row + 0.5) * MAP_CELL_SIZE;
+        if (!insideIsland(x, y, 0)) continue;
+        const point = mapPoint(x, y);
+        mapCtx.fillStyle = '#142625e8';
+        mapCtx.fillRect(point.x - mapScale * MAP_CELL_SIZE / 2, point.y - mapScale * MAP_CELL_SIZE / 2, mapScale * MAP_CELL_SIZE + 0.5, mapScale * MAP_CELL_SIZE + 0.5);
+      }
+    }
+    mapCtx.strokeStyle = '#d9c487';
+    mapCtx.lineWidth = 1.5;
+    mapCtx.strokeRect(mapOffset.x, mapOffset.y, WORLD.width * mapScale, WORLD.height * mapScale);
+    if (mapScale >= 0.1) {
+      for (const landmark of LANDMARKS) {
+        if (!isMapRevealed(landmark.x, landmark.y) || !state.discoveredLocations.includes(landmark.id)) continue;
+        const point = mapPoint(landmark.x, landmark.y);
+        const label = landmark.id === 'spring' ? 'Źródło' : landmark.id === 'wreck' ? 'Wrak' : landmark.id === 'signal' ? 'Sygnał' : 'Brzeg';
+        mapCtx.font = '9px DM Sans, sans-serif';
+        mapCtx.textAlign = 'left';
+        mapCtx.textBaseline = 'middle';
+        mapCtx.lineWidth = 3;
+        mapCtx.strokeStyle = '#152c28';
+        mapCtx.strokeText(label, point.x + 10, point.y - 9);
+        mapCtx.fillStyle = '#fff3d1';
+        mapCtx.fillText(label, point.x + 10, point.y - 9);
+      }
+      for (const biome of BIOMES.slice(1)) {
+        if (!state.discoveredBiomes.includes(biome.id)) continue;
+        const location = biome.id === 'highlands' ? { x: 700, y: 760 } :
+          biome.id === 'marsh' ? { x: 2390, y: 1080 } : { x: 1570, y: 1050 };
+        if (!isMapRevealed(location.x, location.y)) continue;
+        const point = mapPoint(location.x, location.y);
+        mapCtx.font = 'bold 9px DM Sans, sans-serif';
+        mapCtx.textAlign = 'center';
+        mapCtx.textBaseline = 'middle';
+        mapCtx.lineWidth = 3;
+        mapCtx.strokeStyle = '#152c28';
+        mapCtx.strokeText(biome.name, point.x, point.y);
+        mapCtx.fillStyle = '#fff3d1';
+        mapCtx.fillText(biome.name, point.x, point.y);
+      }
+    }
+    const landCells = state.mapSeen.reduce((sum, cell, index) => {
+      if (!cell) return sum;
+      const x = (index % MAP_COLUMNS + 0.5) * MAP_CELL_SIZE;
+      const y = (Math.floor(index / MAP_COLUMNS) + 0.5) * MAP_CELL_SIZE;
+      return insideIsland(x, y, 0) ? sum + 1 : sum;
+    }, 0);
+    if (!mapLandCellCount) {
+      for (let index = 0; index < MAP_CELLS; index++) {
+        const x = (index % MAP_COLUMNS + 0.5) * MAP_CELL_SIZE;
+        const y = (Math.floor(index / MAP_COLUMNS) + 0.5) * MAP_CELL_SIZE;
+        if (insideIsland(x, y, 0)) mapLandCellCount++;
+      }
+    }
+    ui.mapProgress.textContent = `${Math.min(100, Math.round(landCells / Math.max(1, mapLandCellCount) * 100))}% ODKRYTE`;
+    ui.mapWeather.textContent = weatherLabel();
+    renderMapMarkers();
+  }
+
+  function renderMapMarkers() {
+    if (!state) return;
+    const buttons = state.mapMarkers.map((marker, index) => {
+      const row = document.createElement('div');
+      row.className = 'map-marker-row';
+      const label = document.createElement('span');
+      label.textContent = `${marker.name} · ${biomeAt(marker.x, marker.y).name}`;
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.textContent = '×';
+      remove.setAttribute('aria-label', `Usuń ${marker.name}`);
+      remove.addEventListener('click', () => {
+        state.mapMarkers.splice(index, 1);
+        saveGame(false);
+        renderMapMarkers();
+        renderMap();
+      });
+      row.append(label, remove);
+      return row;
+    });
+    ui.markerList.replaceChildren(...buttons);
+    ui.clearMarkers.disabled = state.mapMarkers.length === 0;
+  }
+
+  function selectAtlasTab(tab) {
+    const journal = tab === 'journal';
+    ui.mapTab.classList.toggle('active', !journal);
+    ui.journalTab.classList.toggle('active', journal);
+    ui.mapTab.setAttribute('aria-selected', String(!journal));
+    ui.journalTab.setAttribute('aria-selected', String(journal));
+    ui.mapView.hidden = journal;
+    ui.journalView.hidden = !journal;
+    if (journal) renderJournal();
+    else {
+      resizeMapCanvas();
+      renderMap();
+    }
+  }
+
+  function openAtlas(tab) {
+    if (atlasOpen) {
+      selectAtlasTab(tab || 'map');
+      return;
+    }
+    if (!state || state.won || state.player.health <= 0 || paused) {
+      if (!state) showToast('Najpierw rozpocznij wyprawę.');
+      return;
+    }
+    atlasReturnFocus = document.activeElement;
+    atlasOpen = true;
+    paused = true;
+    accumulator = 0;
+    keys.clear();
+    if (state.location === 'surface') revealAroundPlayer(235);
+    if (state.location === 'surface') discoverNearbyLandmarks();
+    ui.atlas.hidden = false;
+    ui.mapButton.setAttribute('aria-pressed', 'true');
+    selectAtlasTab(tab || 'map');
+    saveGame(false);
+    requestAnimationFrame(() => (tab === 'journal' ? ui.journalTab : ui.mapTab).focus());
+  }
+
+  function closeAtlas() {
+    if (!atlasOpen) return;
+    atlasOpen = false;
+    ui.atlas.hidden = true;
+    ui.mapButton.setAttribute('aria-pressed', 'false');
+    paused = false;
+    accumulator = 0;
+    keys.clear();
+    if (atlasReturnFocus && typeof atlasReturnFocus.focus === 'function') atlasReturnFocus.focus();
+  }
+
+  function handleMapClick(event) {
+    if (!state || !atlasOpen) return;
+    const rect = ui.mapCanvas.getBoundingClientRect();
+    const localX = (event.clientX - rect.left) * lastMapSize.width / rect.width;
+    const localY = (event.clientY - rect.top) * lastMapSize.height / rect.height;
+    const worldX = (localX - mapOffset.x) / mapScale;
+    const worldY = (localY - mapOffset.y) / mapScale;
+    if (!insideIsland(worldX, worldY) || !isMapRevealed(worldX, worldY)) {
+      ui.mapInfo.innerHTML = '<b>Nieznany teren</b><span>Najpierw zbadaj ten obszar. Mapa nie odsłania nieodkrytych miejsc.</span>';
+      return;
+    }
+    const landmark = LANDMARKS.find((point) => isMapRevealed(point.x, point.y) && Math.hypot(point.x - worldX, point.y - worldY) < 88);
+    if (landmark) {
+      const name = state.discoveredLocations.includes(landmark.id) ? landmark.name : 'Odkryty teren';
+      ui.mapInfo.replaceChildren();
+      const title = document.createElement('b');
+      title.textContent = name;
+      const description = document.createElement('span');
+      description.textContent = state.discoveredLocations.includes(landmark.id) ? landmark.description : 'Wędruj bliżej, aby poznać szczegóły tego miejsca.';
+      ui.mapInfo.append(title, description);
+      return;
+    }
+    const existing = state.mapMarkers.find((marker) => Math.hypot(marker.x - worldX, marker.y - worldY) < 90);
+    if (existing) {
+      ui.mapInfo.replaceChildren();
+      const title = document.createElement('b');
+      title.textContent = existing.name;
+      const description = document.createElement('span');
+      description.textContent = `Własny znacznik · ${biomeAt(existing.x, existing.y).name}.`;
+      ui.mapInfo.append(title, description);
+      return;
+    }
+    if (state.mapMarkers.length >= MAX_MAP_MARKERS) {
+      showToast(`Możesz postawić maksymalnie ${MAX_MAP_MARKERS} znaczników.`);
+      return;
+    }
+    const marker = {
+      x: Math.round(worldX / MAP_CELL_SIZE) * MAP_CELL_SIZE + MAP_CELL_SIZE / 2,
+      y: Math.round(worldY / MAP_CELL_SIZE) * MAP_CELL_SIZE + MAP_CELL_SIZE / 2,
+      name: `Znacznik ${state.mapMarkers.length + 1}`
+    };
+    if (!insideIsland(marker.x, marker.y) || !isMapRevealed(marker.x, marker.y)) {
+      showToast('Znacznik można postawić tylko na odkrytym lądzie.');
+      return;
+    }
+    state.mapMarkers.push(marker);
+    ui.mapInfo.innerHTML = `<b>${marker.name}</b><span>${biomeAt(marker.x, marker.y).name} · ${Math.round(marker.x)}, ${Math.round(marker.y)}</span>`;
+    saveGame(false);
+    renderMap();
+  }
+
+  function renderJournal() {
+    if (!state) return;
+    const entries = [...state.journal].reverse();
+    ui.journalCount.textContent = String(entries.length);
+    if (!entries.length) {
+      const empty = document.createElement('p');
+      empty.className = 'journal-empty';
+      empty.textContent = 'Dziennik jest pusty. Wyrusz na eksplorację, by zapisać pierwsze odkrycia.';
+      ui.journalList.replaceChildren(empty);
+      return;
+    }
+    ui.journalList.replaceChildren(...entries.map((entry) => {
+      const card = document.createElement('article');
+      card.className = 'journal-entry';
+      const date = document.createElement('small');
+      date.textContent = `DZIEŃ ${1 + Math.floor(entry.minute / (24 * 60))} · ${String(Math.floor(entry.minute % (24 * 60) / 60)).padStart(2, '0')}:${String(entry.minute % 60).padStart(2, '0')}`;
+      const title = document.createElement('b');
+      title.textContent = entry.title;
+      const text = document.createElement('p');
+      text.textContent = entry.text;
+      card.append(date, title, text);
+      return card;
+    }));
+  }
+
   function showToast(message) {
     ui.toast.textContent = message;
     ui.toast.classList.add('visible');
@@ -229,16 +1323,167 @@
     ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
   }
 
+  function updateWildlife(dt) {
+    for (const animal of state.animals) {
+      const speed = animal.type === 'lizard' ? 112 : animal.type === 'crab' ? 66 : 78;
+      const fearDistance = animal.type === 'bird' ? 205 : animal.type === 'lizard' ? 145 : 102;
+      const playerDistance = Math.hypot(animal.x - state.player.x, animal.y - state.player.y);
+      if (playerDistance < fearDistance) animal.flee = 2.2;
+      else animal.flee = Math.max(0, animal.flee - dt);
+
+      let targetX = animal.homeX + Math.cos(animal.phase) * 30;
+      let targetY = animal.homeY + Math.sin(animal.phase * 0.8) * 24;
+      let movementSpeed = speed * 0.36;
+      if (animal.flee > 0) {
+        const distance = Math.max(1, playerDistance);
+        targetX = animal.x + (animal.x - state.player.x) / distance * 100;
+        targetY = animal.y + (animal.y - state.player.y) / distance * 100;
+        movementSpeed = speed * (animal.type === 'bird' ? 1.65 : 1.2);
+      } else {
+        animal.phase += dt * (animal.type === 'crab' ? 0.7 : 0.45);
+      }
+
+      const dx = targetX - animal.x;
+      const dy = targetY - animal.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance > 1) {
+        const step = Math.min(distance, movementSpeed * dt);
+        const nextX = animal.x + dx / distance * step;
+        const nextY = animal.y + dy / distance * step;
+        if (insideIsland(nextX, nextY, 0.02)) {
+          animal.x = nextX;
+          animal.y = nextY;
+        } else {
+          animal.phase += 1.7;
+        }
+      }
+    }
+  }
+
+  function updateNightHunter(dt) {
+    const night = isNight();
+    const totalMinutes = 8 * 60 + state.elapsed * GAME_MINUTES_PER_SECOND;
+    const nightId = Math.floor((totalMinutes + 19 * 60) / (24 * 60));
+    if (!night) {
+      state.nightHunter = null;
+      return;
+    }
+
+    if (!state.nightHunter && state.lastHunterNight !== nightId) {
+      state.lastHunterNight = nightId;
+      for (let attempt = 0; attempt < 28; attempt++) {
+        const angle = Math.random() * Math.PI * 2;
+        const distance = 280 + Math.random() * 110;
+        const x = state.player.x + Math.cos(angle) * distance;
+        const y = state.player.y + Math.sin(angle) * distance;
+        if (!insideIsland(x, y, 0.08) || biomeAt(x, y).id === 'shore' ||
+            state.fires.some((fire) => Math.hypot(fire.x - x, fire.y - y) < 180)) continue;
+        state.nightHunter = { x, y, phase: 'stalk', timer: 0, attacks: 0, phaseAngle: angle };
+        showToast('W ciemności coś porusza się między drzewami. Światło ognia odstrasza stworzenie.');
+        playSound('warning');
+        break;
+      }
+    }
+
+    const hunter = state.nightHunter;
+    if (!hunter) return;
+    const player = state.player;
+    const distance = Math.hypot(player.x - hunter.x, player.y - hunter.y);
+    const lit = state.fires.some((fire) => Math.hypot(fire.x - hunter.x, fire.y - hunter.y) < 165);
+    if (lit && hunter.phase !== 'retreat') {
+      hunter.phase = 'retreat';
+      hunter.timer = 1.4;
+    }
+
+    if (hunter.phase === 'stalk') {
+      if (distance < 180) {
+        hunter.phase = 'warning';
+        hunter.timer = 1.35;
+        showToast('Słyszysz niski pomruk — cień szykuje szarżę! Uciekaj do ognia.');
+        playSound('warning');
+      } else {
+        const step = Math.min(distance - 165, 72 * dt);
+        if (step > 0) {
+          hunter.x += (player.x - hunter.x) / distance * step;
+          hunter.y += (player.y - hunter.y) / distance * step;
+        }
+      }
+    } else if (hunter.phase === 'warning') {
+      hunter.timer -= dt;
+      if (hunter.timer <= 0) {
+        hunter.phase = 'charge';
+        hunter.timer = 0.55;
+      }
+    } else if (hunter.phase === 'charge') {
+      const step = Math.min(distance, 365 * dt);
+      if (distance > 0) {
+        hunter.x += (player.x - hunter.x) / distance * step;
+        hunter.y += (player.y - hunter.y) / distance * step;
+      }
+      hunter.timer -= dt;
+      if (distance < 40) {
+        player.health = clamp(player.health - 14, 0, 100);
+        playerAnim.actionUntil = performance.now() + 480;
+        playerAnim.actionType = 'hurt';
+        damageFlash = 0.8;
+        spawnParticles(player.x, player.y, 14, ['#b9d1c2', '#8eaf9d', '#d2d3bb'], 'spark');
+        hunter.phase = 'retreat';
+        hunter.timer = 1.5;
+        hunter.attacks++;
+        showToast('Cień rani cię i znika w zaroślach. Odpocznij przy ognisku.');
+        updateHud();
+      } else if (hunter.timer <= 0) {
+        hunter.phase = 'retreat';
+        hunter.timer = 1.1;
+      }
+    } else if (hunter.phase === 'retreat') {
+      hunter.timer -= dt;
+      const retreatDistance = Math.max(1, distance);
+      hunter.x += (hunter.x - player.x) / retreatDistance * 185 * dt;
+      hunter.y += (hunter.y - player.y) / retreatDistance * 185 * dt;
+      if (hunter.timer <= 0 || distance > 520) state.nightHunter = null;
+    }
+  }
+
   function nearestInteraction() {
     if (!state) return null;
     const player = state.player;
+    if (state.location === 'cave') {
+      const exitDistance = Math.hypot(player.x - CAVE_START.x, player.y - CAVE_START.y);
+      if (exitDistance < 52) return { type: 'caveExit', distance: exitDistance, x: CAVE_START.x, y: CAVE_START.y };
+      if (!state.caveRelicFound) {
+        const relicDistance = Math.hypot(player.x - CAVE_RELIC.x, player.y - CAVE_RELIC.y);
+        if (relicDistance < 55) return { type: 'caveRelic', distance: relicDistance, x: CAVE_RELIC.x, y: CAVE_RELIC.y };
+      }
+      let caveTarget = null;
+      for (const node of state.caveNodes) {
+        if (node.harvested) continue;
+        const distance = Math.hypot(player.x - node.x, player.y - node.y);
+        if (distance < 48 && (!caveTarget || distance < caveTarget.distance)) {
+          caveTarget = { type: 'caveCrystal', node, distance, x: node.x, y: node.y };
+        }
+      }
+      return caveTarget;
+    }
+    const caveDistance = Math.hypot(player.x - CAVE_ENTRY.x, player.y - CAVE_ENTRY.y);
+    if (caveDistance < 72) return { type: 'caveEntry', distance: caveDistance, x: CAVE_ENTRY.x, y: CAVE_ENTRY.y };
     if (state.inventory.signalKit > 0) {
       const distance = Math.hypot(player.x - SIGNAL.x, player.y - SIGNAL.y);
       if (distance < 84) return { type: 'signal', distance, x: SIGNAL.x, y: SIGNAL.y };
     }
+    if (!state.searchedWreck) {
+      const wreckDistance = Math.hypot(player.x - WRECK.x, player.y - WRECK.y);
+      if (wreckDistance < 76) return { type: 'wreck', distance: wreckDistance, x: WRECK.x, y: WRECK.y };
+    }
     const springDistance = Math.hypot(player.x - SPRING.x, player.y - SPRING.y);
     if (springDistance < 70) return { type: 'spring', distance: springDistance, x: SPRING.x, y: SPRING.y };
     let nearest = null;
+    for (const animal of state.animals) {
+      const distance = Math.hypot(player.x - animal.x, player.y - animal.y);
+      if (distance < 128 && (!nearest || distance < nearest.distance)) {
+        nearest = { type: 'creature', animal, distance, x: animal.x, y: animal.y };
+      }
+    }
     for (const node of nodes) {
       if (node.harvested) continue;
       const distance = Math.hypot(player.x - node.x, player.y - node.y);
@@ -258,18 +1503,107 @@
       showToast('Nie ma tu niczego, z czym można wejść w interakcję.');
       return;
     }
+    playerAnim.actionUntil = performance.now() + 480;
+    playerAnim.actionType = target.type === 'resource'
+      ? target.node.type === 'rock' ? 'mine' : ['palm', 'tree'].includes(target.node.type) ? 'chop' : 'gather'
+      : target.type === 'spring' ? 'drink' : target.type === 'signal' ? 'build' :
+        target.type === 'caveCrystal' ? 'mine' : 'gather';
+    if (target.type === 'caveEntry') {
+      state.caveReturn = { x: state.player.x, y: state.player.y };
+      state.location = 'cave';
+      state.player.x = CAVE_START.x;
+      state.player.y = CAVE_START.y;
+      state.caveVisited = true;
+      const caveLandmark = LANDMARKS.find((landmark) => landmark.id === 'cave');
+      discoverLocation(caveLandmark);
+      addJournalEntry('cave-first-note', 'Szum pod kamieniem', 'Korytarz schodzi głębiej, niż sugeruje szczelina. Na ścianach powtarza się znak przypominający falę przeciętą pionową kreską. Gdzieś z przodu odpowiada mu miarowy stuk.');
+      showToast('Wchodzisz do groty. Jasny korytarz za plecami prowadzi z powrotem na powierzchnię.');
+      playSound('discover');
+      updateHud();
+      saveGame(false);
+      return;
+    }
+    if (target.type === 'caveExit') {
+      state.location = 'surface';
+      state.player.x = state.caveReturn ? state.caveReturn.x : CAVE_ENTRY.x;
+      state.player.y = state.caveReturn ? state.caveReturn.y : CAVE_ENTRY.y;
+      state.caveReturn = null;
+      lastTrailPosition = { ...state.player };
+      revealAroundPlayer(235);
+      discoverNearbyLandmarks();
+      showToast('Wychodzisz na powierzchnię. Możesz wrócić do groty w dowolnym momencie.');
+      updateHud();
+      saveGame(false);
+      return;
+    }
+    if (target.type === 'caveCrystal') {
+      target.node.harvested = true;
+      state.inventory.crystal++;
+      addJournalEntry(`cave-crystal-${target.node.id}`, 'Kryształ z głębi', 'Półprzezroczysty minerał pulsuje słabym, chłodnym światłem. W jego strukturze biegną te same linie co na ścianach groty.');
+      spawnParticles(target.x, target.y, 10, ['#9de2d1', '#b6d6ee', '#eff8d7'], 'spark');
+      showToast('Zbierasz świecący kryształ.');
+      playSound('collect');
+      updateHud();
+      renderJournal();
+      saveGame(false);
+      return;
+    }
+    if (target.type === 'caveRelic') {
+      state.caveRelicFound = true;
+      state.inventory.crystal++;
+      addJournalEntry('cave-relic', 'Znak pod wyspą', 'Na końcu korytarza leży gładki, metaliczny krążek. Znak na nim odpowiada śladom z notatki znalezionej przy wraku — ktoś badał to miejsce niedawno.');
+      spawnParticles(target.x, target.y, 20, ['#b9e8d2', '#d2c68b', '#f3edc6'], 'spark');
+      showToast('Odnaleziono ślad dawnej ekspedycji. Wpis dodano do dziennika.');
+      playSound('discover');
+      updateHud();
+      renderJournal();
+      saveGame(false);
+      return;
+    }
+    if (target.type === 'creature') {
+      const animal = target.animal;
+      const info = CREATURE_INFO[animal.type];
+      if (!state.observedCreatures.includes(animal.type)) {
+        state.observedCreatures.push(animal.type);
+        addJournalEntry(`creature-${animal.type}`, info.journal, info.text);
+        renderJournal();
+      }
+      animal.flee = Math.max(animal.flee, 2.2);
+      showToast(`Obserwujesz: ${info.name}. Wpis dodano do dziennika.`);
+      playSound('discover');
+      saveGame(false);
+      return;
+    }
     if (target.type === 'signal') {
       state.inventory.signalKit--;
       state.won = true;
       paused = true;
       ui.victory.hidden = false;
+      spawnParticles(target.x, target.y, 26, ['#ffe59c', '#f7a94b', '#fff4d2'], 'spark');
+      playSound('discover');
       saveGame(false);
       updateHud();
       return;
     }
+    if (target.type === 'wreck') {
+      state.searchedWreck = true;
+      state.inventory.water += 2;
+      state.inventory.berries += 2;
+      state.inventory.fiber += 1;
+      addJournalEntry('wreck-search', 'Zapas z wraku', 'Wśród desek znalazłem dwie manierki, garść jagód i ocalałą notatkę o silnym prądzie przy zachodnim brzegu.');
+      spawnParticles(target.x, target.y - 12, 14, ['#d7c58c', '#e7d28d', '#88c9c4'], 'pickup');
+      showToast('We wraku: 2 wody, 2 porcje jagód i włókno.');
+      playSound('collect');
+      updateHud();
+      renderJournal();
+      saveGame(false);
+      return;
+    }
     if (target.type === 'spring') {
       state.player.thirst = clamp(state.player.thirst + 42, 0, 100);
+      spawnParticles(target.x, target.y, 10, ['#b2edf0', '#70c8d0', '#e6f4cf'], 'water');
       showToast('Napij się ze źródła. Pragnienie spada.');
+      playSound('water');
       updateHud();
       return;
     }
@@ -282,11 +1616,15 @@
         state.player.health = clamp(state.player.health + 6, 0, 100);
         showToast('Ogrzewasz się przy ogniu. Jagody dałyby ci więcej sił.');
       }
+      spawnParticles(target.x, target.y - 9, 8, ['#efaa5f', '#ffdc9b'], 'spark');
+      playSound('fire');
       updateHud();
       return;
     }
     const node = target.node;
     node.harvested = true;
+    spawnParticles(node.x, node.y - 8, 12, ['#e5d19b', '#b6d08b', '#eab58b'], 'pickup');
+    playSound('collect');
     let message = '';
     if (node.type === 'palm') {
       const wood = state.hasAxe ? 4 : 2;
@@ -332,6 +1670,8 @@
       }
     }
     for (const [item, amount] of Object.entries(recipe.cost)) state.inventory[item] -= amount;
+    playerAnim.actionUntil = performance.now() + 480;
+    playerAnim.actionType = 'craft';
     if (recipeName === 'axe') {
       state.hasAxe = true;
       showToast('Wykuto kamienny topór. Zbierzesz nim więcej drewna.');
@@ -342,6 +1682,8 @@
       state.inventory.signalKit++;
       showToast('Masz zestaw sygnałowy. Podążaj za złotym znacznikiem na zachód.');
     }
+    spawnParticles(state.player.x, state.player.y - 8, 16, ['#e9c874', '#c4d5a1', '#fff1c8'], 'spark');
+    playSound('craft');
     updateHud();
     saveGame(false);
   }
@@ -371,6 +1713,10 @@
       showToast('Tego surowca nie da się użyć bezpośrednio.');
       return;
     }
+    playerAnim.actionUntil = performance.now() + 480;
+    playerAnim.actionType = item === 'water' ? 'drink' : 'eat';
+    spawnParticles(state.player.x, state.player.y - 12, 5, ['#d7e7b6', '#e8a77e'], 'pickup');
+    playSound(item === 'water' || item === 'coconut' ? 'water' : 'collect');
     updateHud();
   }
 
@@ -379,13 +1725,21 @@
       showToast('Nie masz zestawu ogniska.');
       return;
     }
+    if (state.location === 'cave') {
+      showToast('Ognisko można rozpalić tylko na zewnątrz groty.');
+      return;
+    }
     if (state.fires.some((fire) => Math.hypot(fire.x - state.player.x, fire.y - state.player.y) < 100)) {
       showToast('W pobliżu już płonie ognisko.');
       return;
     }
     state.inventory.campfireKit--;
     state.fires.push({ x: state.player.x, y: state.player.y });
+    playerAnim.actionUntil = performance.now() + 480;
+    playerAnim.actionType = 'build';
+    spawnParticles(state.player.x, state.player.y - 6, 20, ['#ffda88', '#f29b55', '#fff0b7'], 'spark');
     showToast('Ognisko rozpalone. Odpocznij przy nim, by odzyskać zdrowie.');
+    playSound('fire');
     updateHud();
     saveGame(false);
   }
@@ -399,17 +1753,20 @@
       const value = clamp(Math.round(player[key]), 0, 100);
       element.style.width = `${value}%`;
       element.style.filter = value < 25 ? 'saturate(.7) brightness(.8)' : '';
+      element.classList.toggle('low', value < 25);
       ui[`${key}Value`].textContent = String(value);
     }
     ui.statusNote.textContent = player.health < 30 ? 'Twoje zdrowie jest krytyczne. Znajdź ognisko.' :
       player.hunger < 25 || player.thirst < 25 ? 'Zapasów jest mało. Znajdź źródło lub jedzenie.' : 'Odpoczywaj i pilnuj zapasów.';
     ui.toolStatus.textContent = state.hasAxe ? 'Topór kamienny' : inv.campfireKit > 0 ? `Ognisko ×${inv.campfireKit}` : 'Bez narzędzi';
 
-    const visibleItems = ['wood', 'stone', 'fiber', 'berries', 'coconut', 'water', 'campfireKit', 'signalKit'];
+    const visibleItems = ['axe', 'wood', 'stone', 'fiber', 'berries', 'coconut', 'water', 'campfireKit', 'signalKit', 'crystal'];
     for (const item of visibleItems) {
-      inventoryRows[item].count.textContent = String(inv[item]);
+      inventoryRows[item].count.textContent = item === 'axe' ? (state.hasAxe ? '✓' : '—') : String(inv[item]);
+      inventoryRows[item].row.classList.toggle('owned', item === 'axe' && state.hasAxe);
+      inventoryRows[item].row.title = ITEM_INFO[item].description;
       if (item === 'campfireKit') {
-        inventoryRows[item].row.title = inv[item] > 0 ? 'Kliknij, aby rozpalić ognisko' : '';
+        inventoryRows[item].row.title = inv[item] > 0 ? ITEM_INFO[item].description : 'Zbierz materiały i wytwórz zestaw ogniska.';
         inventoryRows[item].row.classList.toggle('usable', inv[item] > 0);
       }
     }
@@ -419,6 +1776,7 @@
       button.classList.toggle('selected', selectedSlot === index);
       button.disabled = inv[item] < 1;
       button.setAttribute('aria-label', `${index + 1}: ${ITEM_INFO[item].label}, ${inv[item]}`);
+      button.title = ITEM_INFO[item].description;
       button.querySelector('.hotbar-count').textContent = String(inv[item]);
     }
     const selected = HOTBAR_ITEMS[selectedSlot];
@@ -435,7 +1793,11 @@
       button.title = alreadyMade ? 'Ten przedmiot jest już gotowy' : hasMaterials ? 'Kliknij, aby wytworzyć' : 'Brakuje materiałów';
     }
 
-    if (inv.signalKit > 0) {
+    if (state.location === 'cave') {
+      ui.objective.textContent = state.caveRelicFound
+        ? 'Ślad ekspedycji odnaleziony — wróć jasnym korytarzem do wejścia.'
+        : 'Zbadaj grotę i podążaj za chłodnym blaskiem głębiej pod wyspę.';
+    } else if (inv.signalKit > 0) {
       const distance = Math.hypot(player.x - SIGNAL.x, player.y - SIGNAL.y);
       ui.objective.textContent = distance < 84 ? 'Naciśnij E przy znaczniku, aby rozpalić sygnał!' : 'Zestaw gotowy — dotrzyj do złotego znacznika na zachodzie.';
     } else {
@@ -445,11 +1807,19 @@
     const minutes = Math.floor(gameMinutes % (24 * 60));
     const day = 1 + Math.floor(gameMinutes / (24 * 60));
     ui.clock.textContent = `Dzień ${day} · ${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
-    ui.weather.textContent = 'WYSPA · SPOKOJNIE';
+    ui.weather.textContent = weatherLabel();
+    ui.weather.title = weatherDescription();
+    ui.worldSeed.textContent = `ZIARNO · ${state.seed}`;
     const target = nearestInteraction();
     if (target) {
       ui.context.textContent = target.type === 'signal' ? 'E · rozpal sygnał ratunkowy' :
+        target.type === 'wreck' ? 'E · przeszukaj wrak' :
         target.type === 'spring' ? 'E · napij się ze źródła' :
+          target.type === 'caveEntry' ? 'E · wejdź do groty' :
+            target.type === 'caveExit' ? 'E · wróć na powierzchnię' :
+              target.type === 'caveCrystal' ? 'E · zbierz świecący kryształ' :
+                target.type === 'caveRelic' ? 'E · zbadaj metaliczny ślad' :
+          target.type === 'creature' ? `E · obserwuj ${CREATURE_INFO[target.animal.type].name}` :
           target.type === 'fire' ? 'E · odpocznij przy ognisku' :
             `E · zbierz ${nodeLabel(target.node.type)}`;
     } else {
@@ -458,11 +1828,12 @@
   }
 
   function buildInventoryUi() {
-    const visibleItems = ['wood', 'stone', 'fiber', 'berries', 'coconut', 'water', 'campfireKit', 'signalKit'];
+    const visibleItems = ['axe', 'wood', 'stone', 'fiber', 'berries', 'coconut', 'water', 'campfireKit', 'signalKit', 'crystal'];
     for (const item of visibleItems) {
       const row = document.createElement('div');
       row.className = 'inventory-item';
-      row.innerHTML = `<span><span class="item-icon" aria-hidden="true">${ITEM_INFO[item].icon}</span>${ITEM_INFO[item].label}</span><b>0</b>`;
+      row.innerHTML = `<span class="inventory-item-copy"><span class="item-icon">${itemIconSvg(ITEM_INFO[item].icon)}</span><span class="item-copy"><b>${ITEM_INFO[item].label}</b><small>${ITEM_INFO[item].description}</small></span></span><b>${item === 'axe' ? '—' : '0'}</b>`;
+      row.title = ITEM_INFO[item].description;
       if (item === 'campfireKit') {
         row.addEventListener('click', placeCampfire);
       }
@@ -474,7 +1845,8 @@
       button.type = 'button';
       button.className = `hotbar-slot${selectedSlot === index ? ' selected' : ''}`;
       button.disabled = true;
-      button.innerHTML = `<span class="hotbar-key">${index + 1}</span><span class="hotbar-emoji" aria-hidden="true">${ITEM_INFO[item].icon}</span><span class="hotbar-count">0</span>`;
+      button.innerHTML = `<span class="hotbar-key">${index + 1}</span><span class="hotbar-emoji">${itemIconSvg(ITEM_INFO[item].icon)}</span><span class="hotbar-count">0</span>`;
+      button.title = ITEM_INFO[item].description;
       button.addEventListener('click', () => { selectedSlot = index; updateHud(); });
       ui.hotbar.append(button);
       hotbarButtons.push(button);
@@ -482,36 +1854,142 @@
     inventoryUiBuilt = true;
   }
 
+  function renderRecipeIcons() {
+    for (const icon of document.querySelectorAll('[data-icon]')) icon.innerHTML = itemIconSvg(icon.dataset.icon);
+  }
+
   function nodeLabel(type) {
     return ({ palm: 'palmę', tree: 'drewno', bush: 'jagody', rock: 'kamienie', fiber: 'włókna' })[type] || 'zasób';
   }
 
+  function weatherLabel() {
+    if (!state || !state.weather) return 'POGODNIE';
+    return ({ clear: '☀ POGODNIE', cloudy: '☁ POCHMURNO', rain: '☂ DESZCZ', storm: 'ϟ BURZA' })[state.weather.type];
+  }
+
+  function weatherDescription() {
+    return state && state.weather && ['rain', 'storm'].includes(state.weather.type)
+      ? 'Deszcz ogranicza widoczność, ale nie zmienia tempa przetrwania.'
+      : 'Pogoda jest wyłącznie wizualna i nie zmienia tempa przetrwania.';
+  }
+
+  function spawnParticles(x, y, count, colors, kind) {
+    const remaining = Math.max(0, 150 - particles.length);
+    for (let index = 0; index < Math.min(count, remaining); index++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = kind === 'water' ? 22 + Math.random() * 48 : 16 + Math.random() * 55;
+      const life = 0.35 + Math.random() * 0.5;
+      particles.push({
+        x, y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - (kind === 'spark' ? 26 : 8),
+        life, maxLife: life,
+        size: kind === 'water' ? 1.5 + Math.random() * 2 : 1.5 + Math.random() * 2.4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        kind
+      });
+    }
+  }
+
+  function updateParticles(dt) {
+    for (let index = particles.length - 1; index >= 0; index--) {
+      const particle = particles[index];
+      particle.life -= dt;
+      if (particle.life <= 0) {
+        particles.splice(index, 1);
+        continue;
+      }
+      particle.x += particle.vx * dt;
+      particle.y += particle.vy * dt;
+      particle.vx *= 1 - Math.min(1, dt * 1.6);
+      particle.vy += (particle.kind === 'water' ? -18 : 35) * dt;
+    }
+  }
+
   function movePlayer(dt) {
-    const horizontal = (keys.has('ArrowRight') || keys.has('d') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('a') ? 1 : 0);
-    const vertical = (keys.has('ArrowDown') || keys.has('s') ? 1 : 0) - (keys.has('ArrowUp') || keys.has('w') ? 1 : 0);
-    if (!horizontal && !vertical) return;
+    const horizontal = (actionDown('right') ? 1 : 0) - (actionDown('left') ? 1 : 0);
+    const vertical = (actionDown('down') ? 1 : 0) - (actionDown('up') ? 1 : 0);
+    if (!horizontal && !vertical) {
+      playerAnim.moving = false;
+      playerAnim.stepClock = 0;
+      return;
+    }
+    if (Math.abs(horizontal) >= Math.abs(vertical) && horizontal) state.player.facing = horizontal > 0 ? 'right' : 'left';
+    else if (vertical) state.player.facing = vertical > 0 ? 'down' : 'up';
+    const oldX = state.player.x;
+    const oldY = state.player.y;
     const magnitude = Math.hypot(horizontal, vertical);
-    const speed = 195 * Math.min(dt, 0.05) / magnitude;
+    const speed = 195 * (actionDown('sprint') ? 1.45 : 1) * Math.min(dt, 0.05) / magnitude;
     const nextX = state.player.x + horizontal * speed;
     const nextY = state.player.y + vertical * speed;
-    if (insideIsland(nextX, state.player.y, 0.012)) state.player.x = nextX;
-    if (insideIsland(state.player.x, nextY, 0.012)) state.player.y = nextY;
+    if (state.location === 'cave') {
+      if (caveFloorAt(nextX, state.player.y, caveFloors)) state.player.x = nextX;
+      if (caveFloorAt(state.player.x, nextY, caveFloors)) state.player.y = nextY;
+    } else {
+      if (insideIsland(nextX, state.player.y, 0.012)) state.player.x = nextX;
+      if (insideIsland(state.player.x, nextY, 0.012)) state.player.y = nextY;
+    }
+    playerAnim.moving = Math.hypot(state.player.x - oldX, state.player.y - oldY) > 0;
+    if (!playerAnim.moving) return;
+    playerAnim.phase += dt * (actionDown('sprint') ? 14 : 10);
+    playerAnim.stepClock += dt;
+    if (state.location === 'surface' && Math.hypot(state.player.x - lastTrailPosition.x, state.player.y - lastTrailPosition.y) >= 30) {
+      state.trail.push({ x: state.player.x, y: state.player.y });
+      if (state.trail.length > 400) state.trail.shift();
+      lastTrailPosition = { x: state.player.x, y: state.player.y };
+    }
+    if (playerAnim.stepClock >= 0.34) {
+      playerAnim.stepClock = 0;
+      if (state.location === 'surface' && insideIsland(state.player.x, state.player.y) && Math.hypot((state.player.x - WORLD.cx) / WORLD.rx, (state.player.y - WORLD.cy) / WORLD.ry) > 0.88) {
+        spawnParticles(state.player.x, state.player.y + 5, 2, ['#d7c18b', '#c4b17e'], 'dust');
+      }
+      playSound('step');
+    }
   }
 
   function update(dt) {
     if (!state || paused || state.won) return;
     const safeDt = Math.min(dt, 0.05);
+    const previousHealth = state.player.health;
     movePlayer(safeDt);
     state.elapsed += safeDt;
     state.playTime += safeDt;
+    if (!state.weather) state.weather = { type: 'clear', remaining: 75, flash: 0 };
+    state.weather.remaining -= safeDt;
+    state.weather.flash = Math.max(0, (state.weather.flash || 0) - safeDt);
+    if (state.weather.remaining <= 0) {
+      const roll = Math.random();
+      state.weather.type = roll < 0.48 ? 'clear' : roll < 0.72 ? 'cloudy' : roll < 0.94 ? 'rain' : 'storm';
+      state.weather.remaining = 55 + Math.random() * 105;
+      if (state.weather.type === 'storm') state.weather.flash = 0.25;
+    } else if (state.weather.type === 'storm' && Math.random() < safeDt * 0.014) {
+      state.weather.flash = 0.16 + Math.random() * 0.2;
+    }
     state.player.hunger = clamp(state.player.hunger - safeDt * 0.022, 0, 100);
     state.player.thirst = clamp(state.player.thirst - safeDt * 0.035, 0, 100);
     if (state.player.hunger <= 0 || state.player.thirst <= 0) state.player.health = clamp(state.player.health - safeDt * 1.1, 0, 100);
-    const nearFire = state.fires.some((fire) => Math.hypot(fire.x - state.player.x, fire.y - state.player.y) < 125);
+    if (state.player.health < previousHealth) damageFlash = 0.7;
+    damageFlash = Math.max(0, damageFlash - safeDt * 1.6);
+    const nearFire = state.location === 'surface' && state.fires.some((fire) => Math.hypot(fire.x - state.player.x, fire.y - state.player.y) < 125);
     if (nearFire && state.player.hunger > 5 && state.player.thirst > 5) state.player.health = clamp(state.player.health + safeDt * 0.75, 0, 100);
+    explorationClock -= safeDt;
+    if (explorationClock <= 0) {
+      explorationClock = 0.28;
+      if (state.location === 'surface') {
+        if (revealAroundPlayer(235) && atlasOpen) renderMap();
+        discoverNearbyLandmarks();
+        discoverCurrentBiome();
+      }
+    }
+    if (state.location === 'surface') {
+      updateWildlife(safeDt);
+      updateNightHunter(safeDt);
+    }
+    updateParticles(safeDt);
     if (state.player.health <= 0) {
       state.player.health = 0;
       paused = true;
+      keys.clear();
       ui.death.hidden = false;
       saveGame(false);
       showToast('Siły cię opuściły. Zapis pozostał dostępny — spróbuj ponownie.');
@@ -520,6 +1998,93 @@
       autosaveTimer = state.playTime + 12;
       saveGame(false);
     }
+  }
+
+  function drawCave() {
+    ctx.fillStyle = '#080e0d';
+    ctx.fillRect(0, 0, viewWidth, viewHeight);
+    const tile = CAVE.tile;
+    const left = Math.max(0, Math.floor(camera.x / tile) - 1);
+    const right = Math.min(CAVE.columns - 1, Math.ceil((camera.x + viewWidth) / tile) + 1);
+    const top = Math.max(0, Math.floor(camera.y / tile) - 1);
+    const bottom = Math.min(CAVE.rows - 1, Math.ceil((camera.y + viewHeight) / tile) + 1);
+    for (let row = top; row <= bottom; row++) {
+      for (let column = left; column <= right; column++) {
+        if (!caveFloors[row * CAVE.columns + column]) continue;
+        const x = column * tile - camera.x;
+        const y = row * tile - camera.y;
+        const shade = ((column * 13 + row * 7 + state.seed) % 4);
+        ctx.fillStyle = ['#353b34', '#393e36', '#30382f', '#3c4038'][shade];
+        ctx.fillRect(x, y, tile + 1, tile + 1);
+        ctx.strokeStyle = '#252d27';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 1, y + 1, tile - 2, tile - 2);
+        if (!caveFloorAt((column + 1.5) * tile, (row + 0.5) * tile, caveFloors) ||
+            !caveFloorAt((column - 0.5) * tile, (row + 0.5) * tile, caveFloors) ||
+            !caveFloorAt((column + 0.5) * tile, (row + 1.5) * tile, caveFloors) ||
+            !caveFloorAt((column + 0.5) * tile, (row - 0.5) * tile, caveFloors)) {
+          ctx.fillStyle = '#161e1a';
+          ctx.beginPath(); ctx.arc(x + tile * 0.5, y + tile * 0.5, 3 + (shade % 3), 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+
+    const exitX = CAVE_START.x - camera.x;
+    const exitY = CAVE_START.y - camera.y;
+    const exitGlow = ctx.createRadialGradient(exitX, exitY, 2, exitX, exitY, 68);
+    exitGlow.addColorStop(0, '#d6d7a544');
+    exitGlow.addColorStop(1, '#c6d6a000');
+    ctx.fillStyle = exitGlow;
+    ctx.beginPath(); ctx.arc(exitX, exitY, 68, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#b7c5a6';
+    ctx.font = '9px DM Sans, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('WYJŚCIE', exitX, exitY - 28);
+
+    for (const node of state.caveNodes) {
+      if (node.harvested) continue;
+      const x = node.x - camera.x;
+      const y = node.y - camera.y;
+      const pulse = 0.7 + Math.sin(state.elapsed * 3 + node.id) * 0.12;
+      const glow = ctx.createRadialGradient(x, y, 1, x, y, 38);
+      glow.addColorStop(0, `rgba(130,211,186,${pulse * 0.45})`);
+      glow.addColorStop(1, 'rgba(130,211,186,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(x, y, 38, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#9bdbc5';
+      ctx.beginPath(); ctx.moveTo(x, y - 10); ctx.lineTo(x + 7, y - 2); ctx.lineTo(x + 3, y + 8); ctx.lineTo(x - 5, y + 5); ctx.lineTo(x - 7, y - 2); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#e0f3db';
+      ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + 2, y - 2); ctx.lineTo(x - 3, y + 3); ctx.closePath(); ctx.fill();
+    }
+    if (!state.caveRelicFound) {
+      const x = CAVE_RELIC.x - camera.x;
+      const y = CAVE_RELIC.y - camera.y;
+      const glow = ctx.createRadialGradient(x, y, 1, x, y, 72);
+      glow.addColorStop(0, '#e3ca7a50');
+      glow.addColorStop(1, '#d9bc7100');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(x, y, 72, 0, Math.PI * 2); ctx.fill();
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(-0.2);
+      ctx.fillStyle = '#b5aa7d';
+      ctx.beginPath(); ctx.roundRect(-13, -9, 26, 18, 5); ctx.fill();
+      ctx.strokeStyle = '#e9d99d'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = '#d7d0ac'; ctx.font = '9px DM Sans, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('ŚLAD', x, y + 25);
+    }
+  }
+
+  function drawCaveLighting() {
+    const x = state.player.x - camera.x;
+    const y = state.player.y - camera.y;
+    const darkness = ctx.createRadialGradient(x, y, 24, x, y, 245);
+    darkness.addColorStop(0, 'rgba(2,7,6,0)');
+    darkness.addColorStop(0.55, 'rgba(2,7,6,0.28)');
+    darkness.addColorStop(1, 'rgba(2,7,6,0.94)');
+    ctx.fillStyle = darkness;
+    ctx.fillRect(0, 0, viewWidth, viewHeight);
   }
 
   function drawIslandPath(scale, offsetX, offsetY) {
@@ -546,11 +2111,12 @@
     ctx.globalAlpha = 0.16;
     ctx.strokeStyle = '#a6d8c2';
     ctx.lineWidth = 1;
+    const time = state ? state.elapsed : performance.now() / 1000;
     for (let row = -1; row < Math.ceil(viewHeight / 72) + 1; row++) {
       const y = row * 72 + 18;
       ctx.beginPath();
       for (let x = -30; x <= viewWidth + 30; x += 8) {
-        const wave = Math.sin((x + camera.x * 0.18) * 0.014 + row * 1.8) * 3;
+        const wave = Math.sin((x + camera.x * 0.18 - time * 12) * 0.014 + row * 1.8) * 3;
         if (x === -30) ctx.moveTo(x, y + wave);
         else ctx.lineTo(x, y + wave);
       }
@@ -574,6 +2140,58 @@
     drawIslandPath(0.932, 0, 0);
     ctx.fillStyle = '#548356';
     ctx.fill();
+    const coveX = START.x - camera.x;
+    const coveY = START.y - camera.y;
+    const cove = ctx.createRadialGradient(coveX, coveY, 20, coveX, coveY, 205);
+    cove.addColorStop(0, '#d7bd80');
+    cove.addColorStop(0.7, '#cbb375df');
+    cove.addColorStop(1, '#cbb37500');
+    ctx.fillStyle = cove;
+    ctx.beginPath();
+    ctx.ellipse(coveX, coveY, 205, 155, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.save();
+    drawIslandPath(0.932, 0, 0);
+    ctx.clip();
+    const highlandX = 700 - camera.x;
+    const highlandY = 760 - camera.y;
+    const highlandTint = ctx.createRadialGradient(highlandX, highlandY, 20, highlandX, highlandY, 640);
+    highlandTint.addColorStop(0, '#9a9d8b72');
+    highlandTint.addColorStop(0.62, '#898e7860');
+    highlandTint.addColorStop(1, '#898e7800');
+    ctx.fillStyle = highlandTint;
+    ctx.fillRect(highlandX - 640, highlandY - 500, 1280, 1000);
+    const marshX = 2390 - camera.x;
+    const marshY = 1080 - camera.y;
+    const marshTint = ctx.createRadialGradient(marshX, marshY, 20, marshX, marshY, 610);
+    marshTint.addColorStop(0, '#4d8c7970');
+    marshTint.addColorStop(0.62, '#54847160');
+    marshTint.addColorStop(1, '#54847100');
+    ctx.fillStyle = marshTint;
+    ctx.fillRect(marshX - 610, marshY - 500, 1220, 1000);
+    ctx.restore();
+    drawIslandPath(0.968, 0, 0);
+    ctx.strokeStyle = '#f1d99b88';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    const shelfX = 1640 - camera.x;
+    const shelfY = 760 - camera.y;
+    const shelf = ctx.createRadialGradient(shelfX - 20, shelfY - 15, 5, shelfX, shelfY, 116);
+    shelf.addColorStop(0, '#a99d7c');
+    shelf.addColorStop(0.7, '#89947b');
+    shelf.addColorStop(1, '#89947b00');
+    ctx.fillStyle = shelf;
+    ctx.beginPath();
+    ctx.ellipse(shelfX, shelfY, 110, 67, -0.22, 0, Math.PI * 2);
+    ctx.fill();
+    for (let index = 0; index < 12; index++) {
+      const rockX = shelfX + Math.sin(index * 9.1) * (38 + index % 4 * 13);
+      const rockY = shelfY + Math.cos(index * 4.3) * (20 + index % 3 * 11);
+      ctx.fillStyle = index % 2 ? '#c0b79b' : '#747c6d';
+      ctx.beginPath();
+      ctx.ellipse(rockX, rockY, 4 + index % 3, 3 + index % 2, index * 0.31, 0, Math.PI * 2);
+      ctx.fill();
+    }
     for (const detail of terrain) {
       const x = detail.x - camera.x;
       const y = detail.y - camera.y;
@@ -589,7 +2207,7 @@
       if (x < -10 || y < -10 || x > viewWidth + 10 || y > viewHeight + 10) continue;
       ctx.save();
       ctx.translate(x, y);
-      ctx.rotate(detail.angle);
+      ctx.rotate(detail.angle + Math.sin(state.elapsed * 1.1 + detail.x * 0.02) * 0.08);
       ctx.strokeStyle = detail.kind > 0.5 ? '#1f4a3c66' : '#d1bd7b55';
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -598,6 +2216,115 @@
       ctx.stroke();
       ctx.restore();
     }
+    for (const biome of BIOMES.slice(1)) {
+      if (!state.discoveredBiomes.includes(biome.id)) continue;
+      const location = biome.id === 'highlands' ? { x: 700, y: 760 } :
+        biome.id === 'marsh' ? { x: 2390, y: 1080 } : { x: 1570, y: 1050 };
+      const x = location.x - camera.x;
+      const y = location.y - camera.y;
+      if (x < -180 || y < -60 || x > viewWidth + 180 || y > viewHeight + 60) continue;
+      ctx.save();
+      ctx.font = '600 11px DM Mono, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#112d28a8';
+      ctx.fillText(biome.name.toUpperCase(), x + 1, y + 1);
+      ctx.fillStyle = '#f2e7c1c9';
+      ctx.fillText(biome.name.toUpperCase(), x, y);
+      ctx.restore();
+    }
+  }
+
+  function drawWildlife() {
+    for (const animal of state.animals) {
+      const x = animal.x - camera.x;
+      const y = animal.y - camera.y;
+      if (x < -35 || y < -35 || x > viewWidth + 35 || y > viewHeight + 35) continue;
+      const bob = animal.type === 'bird' ? Math.abs(Math.sin(animal.phase * 4)) * 3 : Math.sin(animal.phase * 3) * 0.8;
+      const facing = animal.flee > 0 && state.player.x < animal.x ? -1 : 1;
+      ctx.save();
+      ctx.translate(x, y - bob);
+      ctx.scale(facing, 1);
+      ctx.fillStyle = '#143a3270';
+      ctx.beginPath();
+      ctx.ellipse(0, 6, animal.type === 'crab' ? 10 : 9, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (animal.type === 'crab') {
+        ctx.strokeStyle = '#8c5239';
+        ctx.lineWidth = 1.5;
+        for (let leg = -1; leg <= 1; leg++) {
+          ctx.beginPath();
+          ctx.moveTo(leg * 4, 2);
+          ctx.lineTo(leg * 7, 5 + Math.sin(animal.phase * 5 + leg) * 1.2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#d98558';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 7, 4.5, 0, Math.PI, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f3d9a1';
+        ctx.beginPath(); ctx.arc(-2.2, -3, 0.9, 0, Math.PI * 2); ctx.arc(2.2, -3, 0.9, 0, Math.PI * 2); ctx.fill();
+      } else if (animal.type === 'lizard') {
+        ctx.strokeStyle = '#567b51';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-5, 1); ctx.quadraticCurveTo(-11, -1, -14 + Math.sin(animal.phase * 3) * 2, 4); ctx.stroke();
+        ctx.fillStyle = '#78965b';
+        ctx.beginPath(); ctx.ellipse(0, 0, 7, 3.4, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(5, -1, 3, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#526e47';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(-2, 1); ctx.lineTo(-4, 4); ctx.moveTo(3, 1); ctx.lineTo(2, 4); ctx.stroke();
+        ctx.fillStyle = '#f4d88b'; ctx.beginPath(); ctx.arc(6, -2, 0.8, 0, Math.PI * 2); ctx.fill();
+      } else {
+        const wing = Math.sin(animal.phase * 5) * 3;
+        ctx.fillStyle = '#a98155';
+        ctx.beginPath(); ctx.ellipse(0, 1, 5.5, 4, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#d0b37b';
+        ctx.beginPath(); ctx.ellipse(-1, -1, 4.8, 2 + Math.abs(wing), -0.3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#bc7249';
+        ctx.beginPath(); ctx.arc(4, -2, 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#e2bb65';
+        ctx.beginPath(); ctx.moveTo(6, -2); ctx.lineTo(10, -1); ctx.lineTo(6, 0); ctx.fill();
+      }
+      ctx.restore();
+      if (Math.hypot(state.player.x - animal.x, state.player.y - animal.y) < 120) {
+        ctx.fillStyle = '#e8dfbdcc';
+        ctx.font = '9px DM Sans, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(CREATURE_INFO[animal.type].name, x, y - 15);
+      }
+    }
+  }
+
+  function drawNightHunter() {
+    const hunter = state.nightHunter;
+    if (!hunter) return;
+    const x = hunter.x - camera.x;
+    const y = hunter.y - camera.y;
+    if (x < -65 || y < -65 || x > viewWidth + 65 || y > viewHeight + 65) return;
+    const pulse = 0.75 + (Math.sin(performance.now() / 105) + 1) * 0.18;
+    ctx.save();
+    if (hunter.phase === 'warning') {
+      ctx.strokeStyle = `rgba(218,105,82,${0.35 + pulse * 0.3})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y, 25 + pulse * 8, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.fillStyle = '#0c1820d9';
+    ctx.beginPath();
+    ctx.moveTo(x, y - 24);
+    ctx.quadraticCurveTo(x + 24, y - 10, x + 16, y + 7);
+    ctx.lineTo(x + 23, y + 14);
+    ctx.lineTo(x + 4, y + 11);
+    ctx.lineTo(x, y + 19);
+    ctx.lineTo(x - 6, y + 11);
+    ctx.lineTo(x - 23, y + 14);
+    ctx.lineTo(x - 15, y + 4);
+    ctx.quadraticCurveTo(x - 23, y - 10, x, y - 24);
+    ctx.fill();
+    ctx.shadowColor = '#f2a66f';
+    ctx.shadowBlur = 9 + pulse * 7;
+    ctx.fillStyle = hunter.phase === 'warning' ? '#ffd18a' : '#dc9a69';
+    ctx.beginPath(); ctx.ellipse(x - 5, y - 5, 2.5, 1.5, 0, 0, Math.PI * 2); ctx.ellipse(x + 5, y - 5, 2.5, 1.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
   }
 
   function drawNode(node) {
@@ -610,11 +2337,26 @@
         ctx.beginPath();
         ctx.ellipse(x, y, 10, 5, 0, 0, Math.PI * 2);
         ctx.fill();
+      } else if (node.type === 'bush') {
+        ctx.fillStyle = '#426b43';
+        ctx.beginPath();
+        ctx.ellipse(x, y + 3, 9, 4, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (node.type === 'rock') {
+        ctx.strokeStyle = '#a7ad91';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x - 5, y + 4);
+        ctx.lineTo(x + 5, y - 4);
+        ctx.stroke();
       }
       return;
     }
     ctx.save();
     ctx.translate(x, y);
+    const wind = state.weather.type === 'storm' ? 0.12 : state.weather.type === 'rain' ? 0.08 : 0.045;
+    const sway = Math.sin(state.elapsed * 1.4 + node.id * 0.73) * wind;
+    if (node.type === 'palm' || node.type === 'tree' || node.type === 'bush' || node.type === 'fiber') ctx.rotate(sway);
     ctx.fillStyle = '#163d3260';
     ctx.beginPath();
     ctx.ellipse(0, 8, 21, 8, 0, 0, Math.PI * 2);
@@ -626,11 +2368,13 @@
       ctx.fill();
       ctx.strokeStyle = '#39734a'; ctx.lineWidth = 5; ctx.lineCap = 'round';
       for (let i = 0; i < 6; i++) {
-        const angle = (i / 6) * Math.PI * 2;
+        const angle = (i / 6) * Math.PI * 2 + Math.sin(state.elapsed * 1.3 + i + node.id) * 0.09;
         ctx.beginPath(); ctx.moveTo(0, -13); ctx.quadraticCurveTo(Math.cos(angle) * 11, -24, Math.cos(angle) * 19, -18 + Math.sin(angle) * 9); ctx.stroke();
       }
       ctx.fillStyle = '#8b5a39';
       ctx.beginPath(); ctx.arc(0, -12, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#bc8851';
+      ctx.beginPath(); ctx.arc(-4, -10, 2.4, 0, Math.PI * 2); ctx.arc(5, -12, 2.4, 0, Math.PI * 2); ctx.fill();
     } else if (node.type === 'tree') {
       ctx.fillStyle = '#856343';
       ctx.fillRect(-4, -4, 8, 13);
@@ -644,6 +2388,8 @@
       ctx.beginPath(); ctx.arc(-6, 0, 9, 0, Math.PI * 2); ctx.arc(5, -2, 10, 0, Math.PI * 2); ctx.arc(0, -7, 9, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#d87971';
       ctx.beginPath(); ctx.arc(-5, -6, 2, 0, Math.PI * 2); ctx.arc(5, -1, 2, 0, Math.PI * 2); ctx.arc(2, -10, 2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#80a65e';
+      ctx.beginPath(); ctx.ellipse(-5, -7, 2.3, 1, -0.5 + sway, 0, Math.PI * 2); ctx.ellipse(6, -8, 2.3, 1, 0.6 + sway, 0, Math.PI * 2); ctx.fill();
     } else if (node.type === 'rock') {
       ctx.fillStyle = '#929a85';
       ctx.beginPath(); ctx.moveTo(-13, 6); ctx.lineTo(-10, -5); ctx.lineTo(-2, -12); ctx.lineTo(9, -9); ctx.lineTo(14, 1); ctx.lineTo(8, 8); ctx.closePath(); ctx.fill();
@@ -661,11 +2407,39 @@
   function drawSpecialObjects() {
     const springX = SPRING.x - camera.x;
     const springY = SPRING.y - camera.y;
-    ctx.fillStyle = '#348b91';
-    ctx.beginPath(); ctx.ellipse(springX, springY, 32, 21, -0.3, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#a5d6bd'; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = '#c9e6c2'; ctx.font = '10px DM Sans, sans-serif'; ctx.textAlign = 'center';
+    const waterGlow = ctx.createRadialGradient(springX, springY, 2, springX, springY, 48);
+    waterGlow.addColorStop(0, '#64c4c1');
+    waterGlow.addColorStop(0.7, '#3f9690');
+    waterGlow.addColorStop(1, '#3f969000');
+    ctx.fillStyle = waterGlow;
+    ctx.beginPath(); ctx.ellipse(springX, springY, 40, 29, -0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#398a84';
+    ctx.beginPath(); ctx.ellipse(springX, springY, 30, 19, -0.3, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#b7e5cd'; ctx.lineWidth = 2; ctx.stroke();
+    const ripple = 6 + (state.elapsed * 16 % 19);
+    ctx.globalAlpha = 0.62 - ripple / 50;
+    ctx.strokeStyle = '#d8f3d9'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.ellipse(springX, springY, ripple, ripple * 0.55, -0.3, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#d7e9c9'; ctx.font = '10px DM Sans, sans-serif'; ctx.textAlign = 'center';
     ctx.fillText('ŹRÓDŁO', springX, springY + 37);
+
+    const caveX = CAVE_ENTRY.x - camera.x;
+    const caveY = CAVE_ENTRY.y - camera.y;
+    if (caveX > -90 && caveY > -80 && caveX < viewWidth + 90 && caveY < viewHeight + 80) {
+      ctx.save();
+      ctx.translate(caveX, caveY);
+      const runeGlow = 0.55 + Math.sin(state.elapsed * 2.4) * 0.15;
+      ctx.fillStyle = '#29372f';
+      ctx.beginPath(); ctx.ellipse(0, 5, 37, 22, -0.08, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#101816';
+      ctx.beginPath(); ctx.ellipse(0, 1, 24, 15, -0.08, Math.PI, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = `rgba(147,204,177,${runeGlow})`; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-14, -12); ctx.lineTo(-8, -23); ctx.lineTo(-1, -14); ctx.lineTo(7, -25); ctx.lineTo(15, -12); ctx.stroke();
+      ctx.fillStyle = '#c9dcc2'; ctx.font = '9px DM Sans, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('GROTA', 0, 34);
+      ctx.restore();
+    }
 
     const markerX = SIGNAL.x - camera.x;
     const markerY = SIGNAL.y - camera.y;
@@ -679,42 +2453,283 @@
     ctx.fillText(state.inventory.signalKit > 0 ? 'ROZPAL SYGNAŁ' : 'PUNKT SYGNAŁOWY', 0, -26);
     ctx.restore();
 
+    const wreckX = WRECK.x - camera.x;
+    const wreckY = WRECK.y - camera.y;
+    if (wreckX > -110 && wreckY > -80 && wreckX < viewWidth + 110 && wreckY < viewHeight + 80) {
+      ctx.save();
+      ctx.translate(wreckX, wreckY);
+      ctx.rotate(-0.2);
+      ctx.fillStyle = '#183c3266';
+      ctx.beginPath(); ctx.ellipse(0, 9, 47, 13, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#694d39';
+      ctx.beginPath(); ctx.moveTo(-44, 4); ctx.lineTo(-34, -9); ctx.lineTo(32, -9); ctx.lineTo(44, 2); ctx.lineTo(28, 12); ctx.lineTo(-33, 11); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#9b704d';
+      ctx.beginPath(); ctx.moveTo(-35, -7); ctx.lineTo(-18, -11); ctx.lineTo(12, -9); ctx.lineTo(30, -6); ctx.lineTo(19, -1); ctx.lineTo(-28, 0); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#d0a876'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-20, -8); ctx.lineTo(-7, 9); ctx.moveTo(2, -9); ctx.lineTo(11, 9); ctx.stroke();
+      ctx.strokeStyle = '#61452f'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(2, -10); ctx.lineTo(9, -38); ctx.lineTo(21, -14); ctx.stroke();
+      ctx.fillStyle = '#d77f61';
+      ctx.beginPath(); ctx.moveTo(9, -37); ctx.lineTo(26, -30); ctx.lineTo(12, -26); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = '#ead3a1'; ctx.font = '10px DM Sans, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(state.searchedWreck ? 'PRZESZUKANY WRAK' : 'WRAK ŁODZI', wreckX, wreckY + 30);
+    }
+
     for (const fire of state.fires) {
       const x = fire.x - camera.x; const y = fire.y - camera.y;
+      const fireGlow = ctx.createRadialGradient(x, y - 5, 2, x, y - 5, 66);
+      fireGlow.addColorStop(0, '#ffb24c62');
+      fireGlow.addColorStop(1, '#ff9c3400');
+      ctx.fillStyle = fireGlow;
+      ctx.beginPath(); ctx.arc(x, y - 5, 66, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#493a2b';
       ctx.beginPath(); ctx.ellipse(x, y, 13, 7, 0, 0, Math.PI * 2); ctx.fill();
       const flame = 8 + Math.sin(state.elapsed * 9 + fire.x) * 2;
       ctx.fillStyle = '#ea9c54'; ctx.beginPath(); ctx.moveTo(x - 6, y); ctx.quadraticCurveTo(x - 5, y - flame, x, y - flame - 3); ctx.quadraticCurveTo(x + 7, y - 6, x + 5, y); ctx.fill();
       ctx.fillStyle = '#ffe29a'; ctx.beginPath(); ctx.ellipse(x, y - 4, 2, 5, 0, 0, Math.PI * 2); ctx.fill();
+      for (let puff = 0; puff < 3; puff++) {
+        const t = (performance.now() / 950 + puff / 3 + fire.x) % 1;
+        ctx.globalAlpha = (1 - t) * 0.18;
+        ctx.fillStyle = '#d1d1b5';
+        ctx.beginPath();
+        ctx.ellipse(x + Math.sin(t * 7 + puff) * 4, y - flame - t * 38, 3 + t * 4, 2 + t * 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
     }
   }
 
   function drawPlayer() {
     const x = state.player.x - camera.x;
     const y = state.player.y - camera.y;
-    ctx.fillStyle = '#153c355d'; ctx.beginPath(); ctx.ellipse(x, y + 8, 12, 6, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#d8b681'; ctx.beginPath(); ctx.arc(x, y - 8, 6, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#d87955'; ctx.beginPath(); ctx.ellipse(x, y + 1, 7, 10, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ecd3a2'; ctx.fillRect(x - 5, y - 2, 10, 3);
-    ctx.fillStyle = '#573f37'; ctx.fillRect(x - 5, y + 8, 4, 5); ctx.fillRect(x + 2, y + 8, 4, 5);
+    const now = performance.now();
+    const facing = state.player.facing || 'down';
+    const side = facing === 'left' || facing === 'right';
+    const weak = state.player.health < 25;
+    const action = now < playerAnim.actionUntil ? playerAnim.actionType : '';
+    const progress = action ? clamp(1 - (playerAnim.actionUntil - now) / 480, 0, 1) : 0;
+    const breath = Math.sin(now / 390) * (playerAnim.moving ? 0.25 : 0.65);
+    const stride = playerAnim.moving ? Math.sin(playerAnim.phase) * (action ? 1.5 : 4.8) : Math.sin(now / 500) * 0.45;
+    const bob = playerAnim.moving ? Math.abs(Math.sin(playerAnim.phase)) * (action ? 0.7 : 1.7) : breath;
+    const recoil = action === 'hurt' ? Math.sin(progress * Math.PI) * 3 : 0;
+    ctx.fillStyle = '#0c211d88';
+    ctx.beginPath(); ctx.ellipse(x, y + 12, 14, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.save();
+    ctx.translate(x + recoil, y - bob);
+    if (side && facing === 'left') ctx.scale(-1, 1);
+    const crouch = action === 'gather' || action === 'mine' ? Math.sin(progress * Math.PI) * 2.2 : 0;
+    ctx.translate(0, crouch);
+
+    ctx.fillStyle = '#523c2f';
+    ctx.beginPath(); ctx.roundRect(5, -12, 9, 15, 3); ctx.fill();
+    ctx.fillStyle = '#806047';
+    ctx.beginPath(); ctx.roundRect(7, -10, 7, 10, 2); ctx.fill();
+    ctx.strokeStyle = '#d0aa72'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(8, -8); ctx.lineTo(13, -3); ctx.moveTo(13, -8); ctx.lineTo(8, -3); ctx.stroke();
+
+    const leftLeg = stride;
+    const rightLeg = -stride;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#253b36'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(-3, 5); ctx.lineTo(-4 + leftLeg * 0.35, 12); ctx.moveTo(3, 5); ctx.lineTo(4 + rightLeg * 0.35, 12); ctx.stroke();
+    ctx.strokeStyle = '#bc9b70'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(-4 + leftLeg * 0.35, 12); ctx.lineTo(-6 + leftLeg * 0.35, 14); ctx.moveTo(4 + rightLeg * 0.35, 12); ctx.lineTo(6 + rightLeg * 0.35, 14); ctx.stroke();
+    ctx.strokeStyle = '#e1c396'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(-8 + leftLeg * 0.35, 15); ctx.lineTo(-4 + leftLeg * 0.35, 15); ctx.moveTo(4 + rightLeg * 0.35, 15); ctx.lineTo(8 + rightLeg * 0.35, 15); ctx.stroke();
+
+    const workAction = ['chop', 'mine', 'gather', 'build', 'craft'].includes(action);
+    const handReach = workAction ? Math.sin(progress * Math.PI) * 7 : action === 'eat' || action === 'drink' ? 5 : 0;
+    const armSwing = playerAnim.moving ? stride * 0.5 : 0;
+    ctx.strokeStyle = '#bd8965'; ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(-6, -7);
+    ctx.quadraticCurveTo(-10 - armSwing, -2, -8 - armSwing, 2);
+    ctx.moveTo(6, -7);
+    ctx.quadraticCurveTo(10 + armSwing, -2, 8 + armSwing - handReach, 2 - handReach);
+    ctx.stroke();
+
+    ctx.fillStyle = '#354e45';
+    ctx.beginPath(); ctx.roundRect(-7, -10 + breath * 0.3, 14, 17, 4); ctx.fill();
+    ctx.fillStyle = '#b96f4f';
+    ctx.beginPath(); ctx.moveTo(-7, -7); ctx.lineTo(7, -7); ctx.lineTo(5, 4); ctx.lineTo(0, 7); ctx.lineTo(-5, 4); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#e2c58d'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(-3, -5); ctx.lineTo(-1, 1); ctx.lineTo(3, 3); ctx.stroke();
+    ctx.fillStyle = '#d9c18e';
+    ctx.beginPath(); ctx.roundRect(-6, 2, 12, 3, 1); ctx.fill();
+
+    ctx.fillStyle = '#d39b75';
+    ctx.beginPath(); ctx.ellipse(0, -15, 6.3, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#3b302b';
+    ctx.beginPath();
+    if (facing === 'up') {
+      ctx.ellipse(0, -19, 7, 4.5, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#bf6b50';
+      ctx.beginPath(); ctx.roundRect(-4, -17, 8, 2, 1); ctx.fill();
+    } else {
+      ctx.ellipse(0, -20, 7, 4.4, 0, Math.PI, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#bd6b4c';
+      ctx.beginPath(); ctx.roundRect(-5, -18, 10, 2, 1); ctx.fill();
+      ctx.fillStyle = '#3d302a';
+      ctx.beginPath(); ctx.arc(side ? 2 : -2.7, -15, 0.9, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#81513f'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(side ? 1 : -2, -12); ctx.lineTo(side ? 3 : 0, -12); ctx.stroke();
+    }
+
+    if (action === 'eat' || action === 'drink') {
+      ctx.fillStyle = action === 'drink' ? '#85c5c2' : '#c86561';
+      ctx.beginPath(); ctx.arc(8 - handReach, -13, 2.8, 0, Math.PI * 2); ctx.fill();
+    }
+    if (workAction) drawHeldTool(action, progress, handReach);
+    if (weak && Math.sin(now / 95) > 0.55) {
+      ctx.strokeStyle = '#e5c78588'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.ellipse(0, -7, 11, 17, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawHeldTool(action, progress, reach) {
+    const angle = action === 'chop' || action === 'mine'
+      ? -1.35 + progress * 2.35
+      : -0.75 + progress * 0.35;
+    ctx.save();
+    ctx.translate(8 - reach, -2 - reach);
+    ctx.rotate(angle);
+    ctx.strokeStyle = '#64462f'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(0, -15); ctx.stroke();
+    if (action === 'chop' && state.hasAxe) {
+      ctx.fillStyle = '#bdc8b1';
+      ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(6, -18); ctx.lineTo(8, -13); ctx.lineTo(1, -10); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#e7e4c9'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(6, -17); ctx.lineTo(8, -13); ctx.stroke();
+    } else if (action === 'mine') {
+      ctx.strokeStyle = '#c0c5ad'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-4, -14); ctx.lineTo(4, -14); ctx.stroke();
+    } else {
+      ctx.fillStyle = '#d9c899';
+      ctx.beginPath(); ctx.arc(0, -15, 2, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
   }
 
   function drawNight() {
     const phase = ((state.elapsed * GAME_MINUTES_PER_SECOND + 8 * 60) % (24 * 60)) / (24 * 60);
-    const darkness = phase < 0.22 || phase > 0.78 ? 0.2 : phase > 0.65 ? (phase - 0.65) * 1.2 : 0;
-    if (darkness <= 0) return;
+    const smooth = (edge0, edge1, value) => {
+      const t = clamp((value - edge0) / (edge1 - edge0), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+    const daylight = smooth(0.18, 0.29, phase) * (1 - smooth(0.71, 0.83, phase));
+    const darkness = (1 - daylight) * 0.34;
+    const dawn = Math.max(0, 1 - Math.abs(phase - 0.235) / 0.09);
+    const dusk = Math.max(0, 1 - Math.abs(phase - 0.765) / 0.09);
     ctx.save();
-    ctx.fillStyle = `rgba(9, 21, 39, ${Math.min(darkness, 0.36)})`;
-    ctx.fillRect(0, 0, viewWidth, viewHeight);
-    const px = state.player.x - camera.x;
-    const py = state.player.y - camera.y;
-    const glow = ctx.createRadialGradient(px, py, 18, px, py, 190);
-    glow.addColorStop(0, 'rgba(255,230,174,0.28)');
-    glow.addColorStop(1, 'rgba(255,230,174,0)');
+    if (darkness > 0.01) {
+      ctx.fillStyle = `rgba(12, 23, 45, ${darkness})`;
+      ctx.fillRect(0, 0, viewWidth, viewHeight);
+    }
+    if (dawn > 0 || dusk > 0) {
+      ctx.fillStyle = `rgba(235, 137, 83, ${Math.max(dawn, dusk) * 0.1})`;
+      ctx.fillRect(0, 0, viewWidth, viewHeight);
+    }
+    if (state.weather.flash > 0) {
+      ctx.fillStyle = `rgba(235, 244, 249, ${Math.min(state.weather.flash * 0.6, 0.16)})`;
+      ctx.fillRect(0, 0, viewWidth, viewHeight);
+    }
     ctx.globalCompositeOperation = 'screen';
-    ctx.fillStyle = glow;
-    ctx.fillRect(px - 190, py - 190, 380, 380);
+    for (const fire of state.fires) {
+      const x = fire.x - camera.x;
+      const y = fire.y - camera.y;
+      const radius = 150 + Math.sin(performance.now() / 180 + fire.x) * 8;
+      const glow = ctx.createRadialGradient(x, y - 5, 8, x, y - 5, radius);
+      glow.addColorStop(0, `rgba(255, 191, 101, ${0.33 + darkness * 0.2})`);
+      glow.addColorStop(0.45, 'rgba(244, 153, 71, 0.11)');
+      glow.addColorStop(1, 'rgba(255, 148, 50, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+    }
+    if (darkness > 0.1) {
+      const px = state.player.x - camera.x;
+      const py = state.player.y - camera.y;
+      const glow = ctx.createRadialGradient(px, py, 12, px, py, 110);
+      glow.addColorStop(0, 'rgba(235,224,175,0.09)');
+      glow.addColorStop(1, 'rgba(235,224,175,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(px - 110, py - 110, 220, 220);
+    }
     ctx.restore();
+  }
+
+  function drawWeatherTint() {
+    if (state.weather.type === 'cloudy') {
+      ctx.fillStyle = '#53665a20';
+      ctx.fillRect(0, 0, viewWidth, viewHeight);
+    } else if (state.weather.type === 'rain') {
+      ctx.fillStyle = '#24445430';
+      ctx.fillRect(0, 0, viewWidth, viewHeight);
+    } else if (state.weather.type === 'storm') {
+      ctx.fillStyle = '#26344652';
+      ctx.fillRect(0, 0, viewWidth, viewHeight);
+    }
+  }
+
+  function drawRain() {
+    if (!['rain', 'storm'].includes(state.weather.type)) return;
+    const time = state.elapsed * 380;
+    ctx.save();
+    ctx.strokeStyle = state.weather.type === 'storm' ? '#c1d9e57a' : '#b6dadd66';
+    ctx.lineWidth = 1;
+    for (let index = 0; index < 72; index++) {
+      const seedX = (index * 127.13 + 19.7) % (viewWidth + 90);
+      const seedY = (index * 71.77 + 41.3) % (viewHeight + 80);
+      const x = (seedX - time * 0.28 % (viewWidth + 90) + viewWidth + 90) % (viewWidth + 90) - 30;
+      const y = (seedY + time % (viewHeight + 80)) % (viewHeight + 80) - 30;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 4, y + 11); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawParticles() {
+    for (const particle of particles) {
+      const x = particle.x - camera.x;
+      const y = particle.y - camera.y;
+      if (x < -15 || y < -15 || x > viewWidth + 15 || y > viewHeight + 15) continue;
+      const alpha = clamp(particle.life / particle.maxLife, 0, 1);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = particle.color;
+      ctx.beginPath();
+      if (particle.kind === 'water') ctx.ellipse(x, y, particle.size * 1.3, particle.size, 0, 0, Math.PI * 2);
+      else ctx.arc(x, y, particle.size * alpha, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawInteractionHint() {
+    if (paused || !state) return;
+    const target = nearestInteraction();
+    if (!target) return;
+    const x = target.x - camera.x;
+    const y = target.y - camera.y - 28 - Math.sin(performance.now() / 220) * 2;
+    ctx.save();
+    ctx.fillStyle = '#132e2bd9';
+    ctx.strokeStyle = '#ecd18b';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect(x - 10, y - 11, 20, 20, 5); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff0c4';
+    ctx.font = 'bold 12px DM Mono, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('E', x, y - 1);
+    ctx.restore();
+  }
+
+  function drawDamageOverlay() {
+    if (damageFlash <= 0) return;
+    const gradient = ctx.createRadialGradient(viewWidth / 2, viewHeight / 2, Math.min(viewWidth, viewHeight) * 0.22,
+      viewWidth / 2, viewHeight / 2, Math.max(viewWidth, viewHeight) * 0.68);
+    gradient.addColorStop(0, 'rgba(151,38,38,0)');
+    gradient.addColorStop(1, `rgba(176,47,45,${damageFlash * 0.32})`);
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, viewWidth, viewHeight);
   }
 
   function render() {
@@ -722,20 +2737,42 @@
       drawOcean();
       return;
     }
+    if (state.location === 'cave') {
+      camera.x = clamp(state.player.x - viewWidth / 2, 0, CAVE.width - viewWidth);
+      camera.y = clamp(state.player.y - viewHeight / 2, 0, CAVE.height - viewHeight);
+      drawCave();
+      drawPlayer();
+      drawCaveLighting();
+      drawInteractionHint();
+      drawParticles();
+      drawDamageOverlay();
+      return;
+    }
     camera.x = clamp(state.player.x - viewWidth / 2, 0, WORLD.width - viewWidth);
     camera.y = clamp(state.player.y - viewHeight / 2, 0, WORLD.height - viewHeight);
     drawOcean();
     drawTerrain();
+    drawWeatherTint();
     for (const node of nodes) drawNode(node);
     drawSpecialObjects();
+    drawWildlife();
+    drawNightHunter();
     drawPlayer();
+    drawInteractionHint();
+    drawParticles();
     drawNight();
+    drawRain();
+    drawDamageOverlay();
   }
 
   function frame(timestamp) {
-    const dt = lastFrame ? (timestamp - lastFrame) / 1000 : 0;
+    const elapsed = lastFrame ? Math.min((timestamp - lastFrame) / 1000, 0.25) : 0;
     lastFrame = timestamp;
-    update(dt);
+    accumulator += elapsed;
+    while (accumulator >= FIXED_STEP) {
+      update(FIXED_STEP);
+      accumulator -= FIXED_STEP;
+    }
     render();
     if (state && timestamp - lastHudUpdate > 200) {
       updateHud();
@@ -749,13 +2786,70 @@
     paused = value;
     ui.pause.hidden = !value;
     keys.clear();
-    if (value) saveGame(false);
+    if (value) {
+      accumulator = 0;
+      saveGame(false);
+    }
   }
 
   ui.start.addEventListener('click', newGame);
   ui.continue.addEventListener('click', continueGame);
   ui.resume.addEventListener('click', () => setPaused(false));
-  ui.menuButton.addEventListener('click', () => setPaused(!paused));
+  ui.inventoryButton.addEventListener('click', () => openPanel('inventory'));
+  ui.craftButton.addEventListener('click', () => openPanel('crafting'));
+  ui.settingsButton.addEventListener('click', () => openPanel('settings'));
+  ui.menuSettings.addEventListener('click', () => openPanel('settings'));
+  ui.pauseSettings.addEventListener('click', () => openPanel('settings'));
+  for (const button of document.querySelectorAll('.panel-close')) button.addEventListener('click', closePanel);
+  ui.resetControls.addEventListener('click', () => {
+    bindings = { ...DEFAULT_BINDINGS };
+    listeningForBinding = null;
+    saveControls();
+    renderControlBindings();
+    showToast('Przywrócono domyślne sterowanie.');
+  });
+  ui.panelOverlay.addEventListener('click', (event) => {
+    if (event.target === ui.panelOverlay) closePanel();
+  });
+  ui.menuButton.addEventListener('click', () => {
+    if (activePanel) {
+      closePanel();
+      return;
+    }
+    if (atlasOpen) {
+      closeAtlas();
+      setPaused(true);
+      return;
+    }
+    setPaused(!paused);
+  });
+  ui.mapButton.addEventListener('click', () => {
+    if (activePanel) closePanel();
+    atlasOpen ? closeAtlas() : openAtlas('map');
+  });
+  ui.journalButton.addEventListener('click', () => {
+    if (activePanel) closePanel();
+    atlasOpen ? selectAtlasTab('journal') : openAtlas('journal');
+  });
+  ui.atlasClose.addEventListener('click', closeAtlas);
+  ui.mapTab.addEventListener('click', () => selectAtlasTab('map'));
+  ui.journalTab.addEventListener('click', () => selectAtlasTab('journal'));
+  ui.mapCanvas.addEventListener('click', handleMapClick);
+  ui.clearMarkers.addEventListener('click', () => {
+    if (!state || !state.mapMarkers.length) return;
+    state.mapMarkers = [];
+    saveGame(false);
+    renderMapMarkers();
+    renderMap();
+    ui.mapInfo.innerHTML = '<b>Znaczniki usunięte</b><span>Możesz oznaczyć nowe punkty na odkrytym terenie.</span>';
+  });
+  ui.soundButton.addEventListener('click', toggleAudio);
+  ui.volumeSlider.addEventListener('input', () => {
+    audioVolume = Number(ui.volumeSlider.value) / 100;
+    ui.volumeValue.textContent = `${ui.volumeSlider.value}%`;
+    updateSoundButton();
+    saveAudioPreferences();
+  });
   ui.mainMenu.addEventListener('click', () => {
     saveGame(false);
     paused = true;
@@ -785,37 +2879,91 @@
   }
 
   window.addEventListener('keydown', (event) => {
-    const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(key)) event.preventDefault();
-    if (key === 'F5' && state) {
+    if (listeningForBinding) {
       event.preventDefault();
-      saveGame(true);
+      if (event.code === 'Escape') {
+        listeningForBinding = null;
+        renderControlBindings();
+      } else if (!event.repeat) {
+        assignBinding(event.code);
+      }
       return;
     }
-    if (key === 'Escape') {
+    if (event.code === 'Escape' && atlasOpen) {
+      closeAtlas();
+      return;
+    }
+    if (event.code === 'Escape' && activePanel) {
+      closePanel();
+      return;
+    }
+    if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    if (activePanel) return;
+    if (atlasOpen && event.code === bindings.map) {
+      closeAtlas();
+      return;
+    }
+    if (atlasOpen && event.code === bindings.journal) {
+      selectAtlasTab('journal');
+      return;
+    }
+    if (atlasOpen && event.code !== bindings.save) return;
+    if (event.code === bindings.pause && !event.repeat) {
       if (!ui.menu.hidden) return;
       setPaused(!paused);
       return;
     }
-    if (paused || !state) return;
-    if (['w', 'a', 's', 'd', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(key)) keys.add(key);
-    if (key === 'e' && !event.repeat) interact();
-    if (key === 'q' && !event.repeat) useSelected();
-    if (/^[1-5]$/.test(key)) { selectedSlot = Number(key) - 1; updateHud(); }
+    if (event.code === bindings.save && state) {
+      event.preventDefault();
+      saveGame(true);
+      return;
+    }
+    if (!state || paused) return;
+    if (event.code === bindings.inventory && !event.repeat) {
+      openPanel('inventory');
+      return;
+    }
+    if (event.code === bindings.crafting && !event.repeat) {
+      openPanel('crafting');
+      return;
+    }
+    if (event.code === bindings.map && !event.repeat) {
+      openAtlas('map');
+      return;
+    }
+    if (event.code === bindings.journal && !event.repeat) {
+      openAtlas('journal');
+      return;
+    }
+    const movementActions = ['up', 'down', 'left', 'right', 'sprint'];
+    if (movementActions.some((action) => event.code === bindings[action]) ||
+        ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) {
+      event.preventDefault();
+      keys.add(event.code);
+    }
+    if (event.code === bindings.interact && !event.repeat) interact();
+    if (event.code === bindings.use && !event.repeat) useSelected();
+    const slot = CONTROL_ACTIONS.findIndex((action) => /^slot[1-5]$/.test(action.id) && bindings[action.id] === event.code);
+    if (slot >= 0 && !event.repeat) { selectedSlot = slot; updateHud(); }
   });
-  window.addEventListener('keyup', (event) => {
-    keys.delete(event.key.length === 1 ? event.key.toLowerCase() : event.key);
-  });
+  document.addEventListener('pointerdown', () => { void activateSavedAudio(); }, { passive: true });
+  window.addEventListener('keydown', () => { void activateSavedAudio(); }, { once: true });
+  window.addEventListener('keyup', (event) => keys.delete(event.code));
   window.addEventListener('blur', () => keys.clear());
-  window.addEventListener('resize', resizeCanvas);
+  window.addEventListener('resize', () => {
+    resizeCanvas();
+    if (atlasOpen && !ui.mapView.hidden) {
+      resizeMapCanvas();
+      renderMap();
+    }
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && state && !paused) setPaused(true);
   });
 
   for (const button of document.querySelectorAll('[data-move]')) {
-    const mapping = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
-    const begin = (event) => { event.preventDefault(); if (!paused) keys.add(mapping[button.dataset.move]); };
-    const end = (event) => { event.preventDefault(); keys.delete(mapping[button.dataset.move]); };
+    const begin = (event) => { event.preventDefault(); if (!paused) keys.add(bindings[button.dataset.move]); };
+    const end = (event) => { event.preventDefault(); keys.delete(bindings[button.dataset.move]); };
     button.addEventListener('pointerdown', begin);
     button.addEventListener('pointerup', end);
     button.addEventListener('pointerleave', end);
@@ -823,6 +2971,9 @@
   }
 
   resizeCanvas();
+  renderRecipeIcons();
+  loadAudioPreferences();
+  loadControls();
   const initialSave = loadGame();
   ui.continue.hidden = !initialSave;
   createTerrain(1);
