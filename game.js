@@ -159,6 +159,10 @@
   let viewWidth = 0;
   let viewHeight = 0;
   let camera = { x: 0, y: 0 };
+  let cameraReady = false;
+  let cameraLocation = null;
+  let playerMotion = { x: 0, y: 0 };
+  let resourceImpact = null;
   let inventoryUiBuilt = false;
   let atlasOpen = false;
   let activePanel = null;
@@ -217,6 +221,19 @@
     const radius = Math.hypot(dx, dy);
     const edge = coastRadius(Math.atan2(dy, dx));
     return radius >= edge - 0.012 && radius < edge + 0.105;
+  }
+
+  function canStandOnSurface(x, y, previousX, previousY) {
+    if (!insideIsland(x, y, 0.012) && !isShallowWater(x, y)) return false;
+    for (const node of nodes) {
+      if (node.harvested || (node.type !== 'palm' && node.type !== 'tree' && node.type !== 'rock')) continue;
+      const radius = node.type === 'rock' ? 18 : 12;
+      const distance = Math.hypot(x - node.x, y - node.y);
+      if (distance >= radius) continue;
+      const previousDistance = Math.hypot(previousX - node.x, previousY - node.y);
+      if (distance <= previousDistance + 0.01) return false;
+    }
+    return true;
   }
 
   function smoothstep(edge0, edge1, value) {
@@ -418,6 +435,10 @@
     particles = [];
     damageFlash = 0;
     playerAnim = { moving: false, phase: 0, actionUntil: 0, stepClock: 0 };
+    playerMotion = { x: 0, y: 0 };
+    cameraReady = false;
+    cameraLocation = null;
+    resourceImpact = null;
     accumulator = 0;
     paused = false;
     atlasOpen = false;
@@ -548,7 +569,8 @@
             homeX: clamp(Number(animal.homeX) || animal.x, 0, WORLD.width),
             homeY: clamp(Number(animal.homeY) || animal.y, 0, WORLD.height),
             phase: Number(animal.phase) || 0,
-            flee: Math.max(0, Number(animal.flee) || 0)
+            flee: Math.max(0, Number(animal.flee) || 0),
+            facing: animal.facing === -1 ? -1 : 1
           }))
         : createWildlife(saved.seed);
       saved.lastHunterNight = Math.max(0, Number(saved.lastHunterNight) || 0);
@@ -594,6 +616,10 @@
     revealAroundPlayer(235);
     lastTrailPosition = { ...state.player };
     playerAnim = { moving: false, phase: 0, actionUntil: 0, stepClock: 0 };
+    playerMotion = { x: 0, y: 0 };
+    cameraReady = false;
+    cameraLocation = null;
+    resourceImpact = null;
     accumulator = 0;
     paused = false;
     activePanel = null;
@@ -630,6 +656,36 @@
 
   function clamp(value, min, max) {
     return Math.max(min, Math.min(max, value));
+  }
+
+  function stopPlayerMotion() {
+    playerMotion.x = 0;
+    playerMotion.y = 0;
+    playerAnim.moving = false;
+    playerAnim.stepClock = 0;
+  }
+
+  function followCamera(delta) {
+    const location = state.location;
+    const world = location === 'cave' ? CAVE : WORLD;
+    const targetX = clamp(state.player.x - viewWidth / 2, 0, Math.max(0, world.width - viewWidth));
+    const targetY = clamp(state.player.y - viewHeight / 2, 0, Math.max(0, world.height - viewHeight));
+    if (!cameraReady || cameraLocation !== location) {
+      camera.x = targetX;
+      camera.y = targetY;
+      cameraReady = true;
+      cameraLocation = location;
+      return;
+    }
+    const blend = 1 - Math.exp(-12 * clamp(delta, 0, 0.1));
+    camera.x += (targetX - camera.x) * blend;
+    camera.y += (targetY - camera.y) * blend;
+  }
+
+  function isWorldPointVisible(x, y, padding) {
+    const margin = padding || 0;
+    return x >= camera.x - margin && y >= camera.y - margin &&
+      x <= camera.x + viewWidth + margin && y <= camera.y + viewHeight + margin;
   }
 
   function mapCellIndex(x, y) {
@@ -913,6 +969,7 @@
       paused = true;
       accumulator = 0;
       keys.clear();
+      stopPlayerMotion();
     }
     ui.panelOverlay.hidden = false;
     ui.inventoryPanel.hidden = name !== 'inventory';
@@ -1327,6 +1384,7 @@
     paused = true;
     accumulator = 0;
     keys.clear();
+    stopPlayerMotion();
     if (state.location === 'surface') revealAroundPlayer(235);
     if (state.location === 'surface') discoverNearbyLandmarks();
     ui.atlas.hidden = false;
@@ -1442,6 +1500,7 @@
 
   function updateWildlife(dt) {
     for (const animal of state.animals) {
+      animal.phase += dt * (animal.flee > 0 ? 5.2 : 0.45);
       const speed = animal.type === 'lizard' ? 112 : animal.type === 'crab' ? 66 : 78;
       const fearDistance = animal.type === 'bird' ? 205 : animal.type === 'lizard' ? 145 : 102;
       const playerDistance = Math.hypot(animal.x - state.player.x, animal.y - state.player.y);
@@ -1456,8 +1515,6 @@
         targetX = animal.x + (animal.x - state.player.x) / distance * 100;
         targetY = animal.y + (animal.y - state.player.y) / distance * 100;
         movementSpeed = speed * (animal.type === 'bird' ? 1.65 : 1.2);
-      } else {
-        animal.phase += dt * (animal.type === 'crab' ? 0.7 : 0.45);
       }
 
       const dx = targetX - animal.x;
@@ -1470,6 +1527,7 @@
         if (insideIsland(nextX, nextY, 0.02)) {
           animal.x = nextX;
           animal.y = nextY;
+          animal.facing = dx < 0 ? -1 : 1;
         } else {
           animal.phase += 1.7;
         }
@@ -1636,16 +1694,24 @@
       showToast('Nie ma tu niczego, z czym można wejść w interakcję.');
       return;
     }
+    const targetX = target.x - state.player.x;
+    const targetY = target.y - state.player.y;
+    if (Math.abs(targetX) > Math.abs(targetY)) state.player.facing = targetX > 0 ? 'right' : 'left';
+    else state.player.facing = targetY > 0 ? 'down' : 'up';
     playerAnim.actionUntil = performance.now() + 480;
-    playerAnim.actionType = target.type === 'resource'
+    playerAnim.actionType = target.type === 'fire' ? 'rest' : target.type === 'resource'
       ? target.node.type === 'rock' ? 'mine' : ['palm', 'tree'].includes(target.node.type) ? 'chop' : 'gather'
       : target.type === 'spring' ? 'drink' : target.type === 'signal' ? 'build' :
         target.type === 'caveCrystal' ? 'mine' : 'gather';
+    if (target.type === 'resource') {
+      resourceImpact = { id: target.node.id, at: performance.now(), type: 'resource' };
+    }
     if (target.type === 'caveEntry') {
       state.caveReturn = { x: state.player.x, y: state.player.y };
       state.location = 'cave';
       state.player.x = CAVE_START.x;
       state.player.y = CAVE_START.y;
+      stopPlayerMotion();
       state.caveVisited = true;
       const caveLandmark = LANDMARKS.find((landmark) => landmark.id === 'cave');
       discoverLocation(caveLandmark);
@@ -1660,6 +1726,7 @@
       state.location = 'surface';
       state.player.x = state.caveReturn ? state.caveReturn.x : CAVE_ENTRY.x;
       state.player.y = state.caveReturn ? state.caveReturn.y : CAVE_ENTRY.y;
+      stopPlayerMotion();
       state.caveReturn = null;
       lastTrailPosition = { ...state.player };
       revealAroundPlayer(235);
@@ -2267,45 +2334,76 @@
       horizontal = state.dodgeDirection.x;
       vertical = state.dodgeDirection.y;
     }
-    if (!horizontal && !vertical) {
-      playerAnim.moving = false;
-      playerAnim.stepClock = 0;
-      return;
+    const hasInput = Boolean(horizontal || vertical);
+    if (hasInput && !dodging) {
+      if (Math.abs(horizontal) >= Math.abs(vertical) && horizontal) state.player.facing = horizontal > 0 ? 'right' : 'left';
+      else if (vertical) state.player.facing = vertical > 0 ? 'down' : 'up';
     }
-    if (Math.abs(horizontal) >= Math.abs(vertical) && horizontal) state.player.facing = horizontal > 0 ? 'right' : 'left';
-    else if (vertical) state.player.facing = vertical > 0 ? 'down' : 'up';
     const oldX = state.player.x;
     const oldY = state.player.y;
     const magnitude = Math.hypot(horizontal, vertical);
     const swimming = state.location === 'surface' && isShallowWater(state.player.x, state.player.y) &&
       !insideIsland(state.player.x, state.player.y, 0.012);
     const sprinting = actionDown('sprint') && !swimming && state.player.stamina > 0;
-    const speed = (dodging ? 440 : swimming ? 118 : 195 * (sprinting ? 1.45 : 1)) * Math.min(dt, 0.05) / magnitude;
-    const nextX = state.player.x + horizontal * speed;
-    const nextY = state.player.y + vertical * speed;
-    if (state.location === 'cave') {
-      if (caveFloorAt(nextX, state.player.y, caveFloors)) state.player.x = nextX;
-      if (caveFloorAt(state.player.x, nextY, caveFloors)) state.player.y = nextY;
-    } else {
-      if (insideIsland(nextX, state.player.y, 0.012) || isShallowWater(nextX, state.player.y)) state.player.x = nextX;
-      if (insideIsland(state.player.x, nextY, 0.012) || isShallowWater(state.player.x, nextY)) state.player.y = nextY;
+    const terrainSpeed = state.location === 'surface'
+      ? ({ shore: 1.04, forest: 1, highlands: 0.92, marsh: 0.78 })[biomeAt(state.player.x, state.player.y).id]
+      : 1;
+    const targetSpeed = dodging ? 440 : swimming ? 118 : 195 * (sprinting ? 1.45 : 1) * terrainSpeed;
+    const targetX = hasInput ? horizontal / magnitude * targetSpeed : 0;
+    const targetY = hasInput ? vertical / magnitude * targetSpeed : 0;
+    const acceleration = dodging ? 6200 : hasInput ? 1900 : 2200;
+    playerMotion.x += clamp(targetX - playerMotion.x, -acceleration * dt, acceleration * dt);
+    playerMotion.y += clamp(targetY - playerMotion.y, -acceleration * dt, acceleration * dt);
+    if (!hasInput && Math.abs(playerMotion.x) < 3) playerMotion.x = 0;
+    if (!hasInput && Math.abs(playerMotion.y) < 3) playerMotion.y = 0;
+
+    const deltaX = playerMotion.x * dt;
+    const deltaY = playerMotion.y * dt;
+    const steps = Math.max(1, Math.ceil(Math.max(Math.abs(deltaX), Math.abs(deltaY)) / 7));
+    for (let step = 0; step < steps; step++) {
+      const stepX = deltaX / steps;
+      const stepY = deltaY / steps;
+      const nextX = state.player.x + stepX;
+      const canMoveX = state.location === 'cave'
+        ? caveFloorAt(nextX, state.player.y, caveFloors)
+        : canStandOnSurface(nextX, state.player.y, state.player.x, state.player.y);
+      if (canMoveX) state.player.x = nextX;
+      else playerMotion.x = 0;
+      const nextY = state.player.y + stepY;
+      const canMoveY = state.location === 'cave'
+        ? caveFloorAt(state.player.x, nextY, caveFloors)
+        : canStandOnSurface(state.player.x, nextY, state.player.x, state.player.y);
+      if (canMoveY) state.player.y = nextY;
+      else playerMotion.y = 0;
     }
-    playerAnim.moving = Math.hypot(state.player.x - oldX, state.player.y - oldY) > 0;
-    if (!playerAnim.moving) return;
-    playerAnim.phase += dt * (dodging ? 20 : sprinting ? 14 : swimming ? 5 : 10);
+
+    const movedX = state.player.x - oldX;
+    const movedY = state.player.y - oldY;
+    const distanceMoved = Math.hypot(movedX, movedY);
+    playerAnim.moving = distanceMoved > 0.02;
+    const currentSpeed = Math.hypot(movedX, movedY) / Math.max(dt, 0.001);
+    playerAnim.phase += dt * (dodging ? 20 : swimming ? 5 : 10 * clamp(currentSpeed / 195, 0.35, 1.5));
     playerAnim.stepClock += dt;
-    if (state.location === 'surface' && Math.hypot(state.player.x - lastTrailPosition.x, state.player.y - lastTrailPosition.y) >= 30) {
+    const swimmingAfterMove = state.location === 'surface' && isShallowWater(state.player.x, state.player.y) &&
+      !insideIsland(state.player.x, state.player.y, 0.012);
+    if (state.location === 'surface' && swimmingAfterMove !== swimming) {
+      spawnParticles(state.player.x, state.player.y + 5, 9, ['#c5eee0', '#75c6c3', '#e6f0d7'], 'water');
+    }
+    if (state.location === 'surface' && distanceMoved > 0 &&
+        Math.hypot(state.player.x - lastTrailPosition.x, state.player.y - lastTrailPosition.y) >= 30) {
       state.trail.push({ x: state.player.x, y: state.player.y });
       if (state.trail.length > 400) state.trail.shift();
       lastTrailPosition = { x: state.player.x, y: state.player.y };
     }
-    if (playerAnim.stepClock >= 0.34) {
+    if (playerAnim.moving && playerAnim.stepClock >= (sprinting ? 0.27 : swimming ? 0.46 : 0.34)) {
       playerAnim.stepClock = 0;
       if (state.location === 'surface' && insideIsland(state.player.x, state.player.y) && Math.hypot((state.player.x - WORLD.cx) / WORLD.rx, (state.player.y - WORLD.cy) / WORLD.ry) > 0.88) {
         spawnParticles(state.player.x, state.player.y + 5, 2, ['#d7c18b', '#c4b17e'], 'dust');
       }
+      if (swimmingAfterMove) spawnParticles(state.player.x, state.player.y + 5, 2, ['#c5eee0', '#75c6c3'], 'water');
       playSound('step');
     }
+    if (!playerAnim.moving) playerAnim.stepClock = 0;
   }
 
   function update(dt) {
@@ -2609,13 +2707,15 @@
     }
   }
 
-  function drawWildlife() {
+  function drawWildlife(foreground) {
     for (const animal of state.animals) {
+      if ((animal.y > state.player.y) !== foreground) continue;
       const x = animal.x - camera.x;
       const y = animal.y - camera.y;
       if (x < -35 || y < -35 || x > viewWidth + 35 || y > viewHeight + 35) continue;
       const bob = animal.type === 'bird' ? Math.abs(Math.sin(animal.phase * 4)) * 3 : Math.sin(animal.phase * 3) * 0.8;
-      const facing = animal.flee > 0 && state.player.x < animal.x ? -1 : 1;
+      const facing = animal.facing || (animal.flee > 0 && state.player.x < animal.x ? -1 : 1);
+      const gait = Math.sin(animal.phase * 7) * (animal.flee > 0 ? 1.8 : 0.65);
       ctx.save();
       ctx.translate(x, y - bob);
       ctx.scale(facing, 1);
@@ -2629,9 +2729,11 @@
         for (let leg = -1; leg <= 1; leg++) {
           ctx.beginPath();
           ctx.moveTo(leg * 4, 2);
-          ctx.lineTo(leg * 7, 5 + Math.sin(animal.phase * 5 + leg) * 1.2);
+          ctx.lineTo(leg * 7, 5 + Math.sin(animal.phase * 5 + leg) * 1.2 + gait * (leg % 2 ? 1 : -1));
           ctx.stroke();
         }
+        ctx.beginPath(); ctx.moveTo(-5, -1); ctx.lineTo(-9, -5 - gait * 0.35);
+        ctx.moveTo(5, -1); ctx.lineTo(9, -5 + gait * 0.35); ctx.stroke();
         ctx.fillStyle = '#d98558';
         ctx.beginPath();
         ctx.ellipse(0, 0, 7, 4.5, 0, Math.PI, Math.PI * 2);
@@ -2647,7 +2749,12 @@
         ctx.beginPath(); ctx.arc(5, -1, 3, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = '#526e47';
         ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(-2, 1); ctx.lineTo(-4, 4); ctx.moveTo(3, 1); ctx.lineTo(2, 4); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-4, 1); ctx.lineTo(-5 + gait * 0.5, 4);
+        ctx.moveTo(2, 1); ctx.lineTo(1 - gait * 0.5, 4);
+        ctx.moveTo(-1, 2); ctx.lineTo(-1 - gait * 0.5, 4);
+        ctx.moveTo(5, 1); ctx.lineTo(5 + gait * 0.5, 4);
+        ctx.stroke();
         ctx.fillStyle = '#f4d88b'; ctx.beginPath(); ctx.arc(6, -2, 0.8, 0, Math.PI * 2); ctx.fill();
       } else {
         const wing = Math.sin(animal.phase * 5) * 3;
@@ -2721,11 +2828,18 @@
     ctx.beginPath(); ctx.arc(x - 10, y + 4, 2, 0, Math.PI * 2); ctx.arc(x + 11, y + 9, 1.7, 0, Math.PI * 2); ctx.fill();
   }
 
-  function drawNode(node) {
+  function drawNode(node, foreground) {
     const x = node.x - camera.x;
     const y = node.y - camera.y;
     if (x < -45 || y < -55 || x > viewWidth + 45 || y > viewHeight + 55) return;
+    const impactAge = resourceImpact && resourceImpact.type === 'resource' &&
+      resourceImpact.id === node.id ? performance.now() - resourceImpact.at : Infinity;
+    const recoil = impactAge < 320 ? Math.sin(impactAge * 0.085) * (1 - impactAge / 320) * 5 : 0;
+    const opacity = foreground ? 0.76 : 1;
     if (node.harvested) {
+      ctx.save();
+      ctx.globalAlpha = opacity;
+      ctx.translate(recoil, 0);
       if (node.type === 'tree' || node.type === 'palm') {
         ctx.fillStyle = '#9b754c';
         ctx.beginPath();
@@ -2744,10 +2858,12 @@
         ctx.lineTo(x + 5, y - 4);
         ctx.stroke();
       }
+      ctx.restore();
       return;
     }
     ctx.save();
-    ctx.translate(x, y);
+    ctx.globalAlpha = opacity;
+    ctx.translate(x + recoil, y);
     const wind = state.weather.type === 'storm' ? 0.12 : state.weather.type === 'rain' ? 0.08 : 0.045;
     const sway = Math.sin(state.elapsed * 1.4 + node.id * 0.73) * wind;
     if (node.type === 'palm' || node.type === 'tree' || node.type === 'bush' || node.type === 'fiber') ctx.rotate(sway);
@@ -2799,24 +2915,26 @@
   }
 
   function drawSpecialObjects() {
-    const springX = SPRING.x - camera.x;
-    const springY = SPRING.y - camera.y;
-    const waterGlow = ctx.createRadialGradient(springX, springY, 2, springX, springY, 48);
-    waterGlow.addColorStop(0, '#64c4c1');
-    waterGlow.addColorStop(0.7, '#3f9690');
-    waterGlow.addColorStop(1, '#3f969000');
-    ctx.fillStyle = waterGlow;
-    ctx.beginPath(); ctx.ellipse(springX, springY, 40, 29, -0.3, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#398a84';
-    ctx.beginPath(); ctx.ellipse(springX, springY, 30, 19, -0.3, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#b7e5cd'; ctx.lineWidth = 2; ctx.stroke();
-    const ripple = 6 + (state.elapsed * 16 % 19);
-    ctx.globalAlpha = 0.62 - ripple / 50;
-    ctx.strokeStyle = '#d8f3d9'; ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.ellipse(springX, springY, ripple, ripple * 0.55, -0.3, 0, Math.PI * 2); ctx.stroke();
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = '#d7e9c9'; ctx.font = '10px DM Sans, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('ŹRÓDŁO', springX, springY + 37);
+    if (isWorldPointVisible(SPRING.x, SPRING.y, 65)) {
+      const springX = SPRING.x - camera.x;
+      const springY = SPRING.y - camera.y;
+      const waterGlow = ctx.createRadialGradient(springX, springY, 2, springX, springY, 48);
+      waterGlow.addColorStop(0, '#64c4c1');
+      waterGlow.addColorStop(0.7, '#3f9690');
+      waterGlow.addColorStop(1, '#3f969000');
+      ctx.fillStyle = waterGlow;
+      ctx.beginPath(); ctx.ellipse(springX, springY, 40, 29, -0.3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#398a84';
+      ctx.beginPath(); ctx.ellipse(springX, springY, 30, 19, -0.3, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#b7e5cd'; ctx.lineWidth = 2; ctx.stroke();
+      const ripple = 6 + (state.elapsed * 16 % 19);
+      ctx.globalAlpha = 0.62 - ripple / 50;
+      ctx.strokeStyle = '#d8f3d9'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.ellipse(springX, springY, ripple, ripple * 0.55, -0.3, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#d7e9c9'; ctx.font = '10px DM Sans, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('ŹRÓDŁO', springX, springY + 37);
+    }
 
     const caveX = CAVE_ENTRY.x - camera.x;
     const caveY = CAVE_ENTRY.y - camera.y;
@@ -2835,17 +2953,19 @@
       ctx.restore();
     }
 
-    const markerX = SIGNAL.x - camera.x;
-    const markerY = SIGNAL.y - camera.y;
-    const pulse = 1 + Math.sin(state.elapsed * 3) * 0.12;
-    ctx.save();
-    ctx.translate(markerX, markerY);
-    ctx.strokeStyle = '#f0ce7d'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(0, 0, 18 * pulse, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = '#f0ce7d'; ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill();
-    ctx.textAlign = 'center'; ctx.font = '10px DM Sans, sans-serif';
-    ctx.fillText(state.inventory.signalKit > 0 ? 'ROZPAL SYGNAŁ' : 'PUNKT SYGNAŁOWY', 0, -26);
-    ctx.restore();
+    if (isWorldPointVisible(SIGNAL.x, SIGNAL.y, 55)) {
+      const markerX = SIGNAL.x - camera.x;
+      const markerY = SIGNAL.y - camera.y;
+      const pulse = 1 + Math.sin(state.elapsed * 3) * 0.12;
+      ctx.save();
+      ctx.translate(markerX, markerY);
+      ctx.strokeStyle = '#f0ce7d'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, 18 * pulse, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#f0ce7d'; ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.textAlign = 'center'; ctx.font = '10px DM Sans, sans-serif';
+      ctx.fillText(state.inventory.signalKit > 0 ? 'ROZPAL SYGNAŁ' : 'PUNKT SYGNAŁOWY', 0, -26);
+      ctx.restore();
+    }
 
     const wreckX = WRECK.x - camera.x;
     const wreckY = WRECK.y - camera.y;
@@ -2871,6 +2991,7 @@
     }
 
     for (const fire of state.fires) {
+      if (!isWorldPointVisible(fire.x, fire.y, 80)) continue;
       const x = fire.x - camera.x; const y = fire.y - camera.y;
       const fireGlow = ctx.createRadialGradient(x, y - 5, 2, x, y - 5, 66);
       fireGlow.addColorStop(0, '#ffb24c62');
@@ -2903,18 +3024,30 @@
     const weak = state.player.health < 25;
     const action = now < playerAnim.actionUntil ? playerAnim.actionType : '';
     const progress = action ? clamp(1 - (playerAnim.actionUntil - now) / 480, 0, 1) : 0;
+    const motionSpeed = Math.hypot(playerMotion.x, playerMotion.y);
     const breath = Math.sin(now / 390) * (playerAnim.moving ? 0.25 : 0.65);
-    const stride = playerAnim.moving ? Math.sin(playerAnim.phase) * (action ? 1.5 : 4.8) : Math.sin(now / 500) * 0.45;
-    const bob = playerAnim.moving ? Math.abs(Math.sin(playerAnim.phase)) * (action ? 0.7 : 1.7) : breath;
+    const runBlend = clamp((motionSpeed - 195) / 90, 0, 1);
+    const stride = playerAnim.moving ? Math.sin(playerAnim.phase) * (action ? 1.5 : 4.8 + runBlend * 1.5) : Math.sin(now / 500) * 0.45;
+    const bob = playerAnim.moving ? Math.abs(Math.sin(playerAnim.phase)) * (action ? 0.7 : 1.7 + runBlend) : breath;
     const recoil = action === 'hurt' ? Math.sin(progress * Math.PI) * 3 : 0;
     ctx.fillStyle = '#0c211d88';
     ctx.beginPath(); ctx.ellipse(x, y + 12, 14, 6.5, 0, 0, Math.PI * 2); ctx.fill();
     ctx.save();
     ctx.translate(x + recoil, y - bob);
+    if (action === 'hurt') ctx.rotate(Math.sin(progress * Math.PI) * 0.08);
+    else if (action === 'rest') ctx.rotate(-0.06);
+    else if (playerAnim.moving && !action) ctx.rotate(clamp(playerMotion.x / 900, -0.07, 0.07));
+    if (state.invulnerable > 0 && Math.floor(now / 70) % 2 === 0) ctx.globalAlpha = 0.62;
     if (action === 'dodge') ctx.rotate(progress * Math.PI * 2);
     if (side && facing === 'left') ctx.scale(-1, 1);
-    const crouch = action === 'gather' || action === 'mine' ? Math.sin(progress * Math.PI) * 2.2 : 0;
+    const crouch = action === 'gather' || action === 'mine' ? Math.sin(progress * Math.PI) * 2.2 : action === 'rest' ? 2 : 0;
     ctx.translate(0, crouch);
+
+    ctx.fillStyle = '#233b34';
+    ctx.beginPath(); ctx.roundRect(-10, -8, 7, 13, 2); ctx.fill();
+    ctx.strokeStyle = '#b89a6a'; ctx.lineWidth = 0.8; ctx.stroke();
+    ctx.fillStyle = '#936943';
+    ctx.beginPath(); ctx.roundRect(-10, -8, 7, 4, 1); ctx.fill();
 
     ctx.fillStyle = '#523c2f';
     ctx.beginPath(); ctx.roundRect(5, -12, 9, 15, 3); ctx.fill();
@@ -2959,12 +3092,15 @@
 
     ctx.fillStyle = '#354e45';
     ctx.beginPath(); ctx.roundRect(-7, -10 + breath * 0.3, 14, 17, 4); ctx.fill();
+    ctx.strokeStyle = '#a9b393'; ctx.lineWidth = 0.9; ctx.stroke();
     ctx.fillStyle = '#b96f4f';
     ctx.beginPath(); ctx.moveTo(-7, -7); ctx.lineTo(7, -7); ctx.lineTo(5, 4); ctx.lineTo(0, 7); ctx.lineTo(-5, 4); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = '#e2c58d'; ctx.lineWidth = 1.2;
     ctx.beginPath(); ctx.moveTo(-3, -5); ctx.lineTo(-1, 1); ctx.lineTo(3, 3); ctx.stroke();
     ctx.fillStyle = '#d9c18e';
     ctx.beginPath(); ctx.roundRect(-6, 2, 12, 3, 1); ctx.fill();
+    ctx.fillStyle = '#354e45';
+    ctx.beginPath(); ctx.arc(-4, 1, 1.1, 0, Math.PI * 2); ctx.arc(4, 1, 1.1, 0, Math.PI * 2); ctx.fill();
 
     ctx.fillStyle = '#d39b75';
     ctx.beginPath(); ctx.ellipse(0, -15, 6.3, 7, 0, 0, Math.PI * 2); ctx.fill();
@@ -2998,19 +3134,23 @@
   }
 
   function drawHeldTool(action, progress, reach) {
-    const angle = action === 'attack'
-      ? -1.5 + progress * 2.3
-      : action === 'chop' || action === 'mine'
-      ? -1.35 + progress * 2.35
-      : -0.75 + progress * 0.35;
+    const aimAngle = ({ up: 0, right: Math.PI / 2, down: Math.PI, left: Math.PI / 2 })[state.player.facing] || 0;
+    const swing = action === 'attack' || action === 'chop' || action === 'mine'
+      ? (progress - 0.5) * 1.45
+      : action === 'block' ? 0.28 : -0.16 + progress * 0.32;
+    const angle = aimAngle + swing;
     ctx.save();
     ctx.translate(8 - reach, -2 - reach);
     ctx.rotate(angle);
     ctx.strokeStyle = '#64462f'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(0, -15); ctx.stroke();
-    if (action === 'attack' && state.equippedWeapon === 'spear') {
+    if ((action === 'attack' || action === 'block') && state.equippedWeapon === 'spear') {
       ctx.strokeStyle = '#b7c8b3'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(-2, -13); ctx.lineTo(1, -21); ctx.lineTo(4, -13); ctx.stroke();
+      if (action === 'block') {
+        ctx.beginPath(); ctx.moveTo(-4, -14); ctx.lineTo(4, -22); ctx.moveTo(-4, -14); ctx.lineTo(3, -12); ctx.stroke();
+      } else {
+        ctx.beginPath(); ctx.moveTo(-2, -13); ctx.lineTo(1, -21); ctx.lineTo(4, -13); ctx.stroke();
+      }
     } else if (action === 'chop' && state.equippedTool === 'axe') {
       ctx.fillStyle = '#bdc8b1';
       ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(6, -18); ctx.lineTo(8, -13); ctx.lineTo(1, -10); ctx.closePath(); ctx.fill();
@@ -3145,14 +3285,13 @@
     ctx.fillRect(0, 0, viewWidth, viewHeight);
   }
 
-  function render() {
+  function render(frameDelta) {
     if (!state) {
       drawOcean();
       return;
     }
+    followCamera(frameDelta);
     if (state.location === 'cave') {
-      camera.x = clamp(state.player.x - viewWidth / 2, 0, CAVE.width - viewWidth);
-      camera.y = clamp(state.player.y - viewHeight / 2, 0, CAVE.height - viewHeight);
       drawCave();
       drawPlayer();
       drawCaveLighting();
@@ -3161,17 +3300,19 @@
       drawDamageOverlay();
       return;
     }
-    camera.x = clamp(state.player.x - viewWidth / 2, 0, WORLD.width - viewWidth);
-    camera.y = clamp(state.player.y - viewHeight / 2, 0, WORLD.height - viewHeight);
     drawOcean();
     drawTerrain();
     drawWeatherTint();
-    for (const node of nodes) drawNode(node);
+    for (const node of nodes) if (node.y <= state.player.y) drawNode(node, false);
     drawSpecialObjects();
-    drawWildlife();
-    drawNightHunter();
+    drawWildlife(false);
+    const hunterInFront = state.nightHunter && state.nightHunter.y > state.player.y;
+    if (!hunterInFront) drawNightHunter();
     drawShallowWater();
     drawPlayer();
+    drawWildlife(true);
+    for (const node of nodes) if (node.y > state.player.y) drawNode(node, true);
+    if (hunterInFront) drawNightHunter();
     drawInteractionHint();
     drawParticles();
     drawNight();
@@ -3187,7 +3328,7 @@
       update(FIXED_STEP);
       accumulator -= FIXED_STEP;
     }
-    render();
+    render(elapsed);
     if (state && timestamp - lastHudUpdate > 200) {
       updateHud();
       lastHudUpdate = timestamp;
@@ -3201,6 +3342,7 @@
     ui.pause.hidden = !value;
     keys.clear();
     if (value) {
+      stopPlayerMotion();
       accumulator = 0;
       saveGame(false);
     }
