@@ -38,7 +38,8 @@
     { id: 'signal', name: 'Punkt sygnałowy', x: SIGNAL.x, y: SIGNAL.y, description: 'Wysoki, odsłonięty brzeg. Idealne miejsce, by wezwać pomoc.' },
     { id: 'cave', name: 'Wejście do groty', x: CAVE_ENTRY.x, y: CAVE_ENTRY.y, description: 'Wąskie pęknięcie w skale prowadzi pod wyspę. Z wnętrza dobiega głuchy, regularny szmer.' }
   ];
-  const HOTBAR_ITEMS = ['berries', 'coconut', 'water', 'fiber', 'wood'];
+  const HOTBAR_ITEMS = ['berries', 'coconut', 'water', 'spear', 'wood'];
+  const INVENTORY_ITEMS = ['wood', 'stone', 'fiber', 'berries', 'coconut', 'water', 'axe', 'spear', 'bandage', 'campfireKit', 'signalKit', 'crystal'];
   const ITEM_INFO = {
     wood: { label: 'Drewno', icon: 'wood', category: 'Surowiec', description: 'Suche gałęzie i kawałki drewna do wytwarzania.' },
     stone: { label: 'Kamień', icon: 'stone', category: 'Surowiec', description: 'Twardy materiał na narzędzia i ognisko.' },
@@ -48,13 +49,17 @@
     water: { label: 'Woda', icon: 'water', category: 'Zaopatrzenie', description: 'Czysta woda do ugaszenia pragnienia.' },
     crystal: { label: 'Kryształ', icon: 'crystal', category: 'Znalezisko', description: 'Chłodno świecący minerał z podziemnej groty.' },
     axe: { label: 'Kamienny topór', icon: 'axe', category: 'Narzędzie', description: 'Wyposażony topór zwiększa ilość zbieranego drewna.' },
+    spear: { label: 'Włócznia z krzemieniem', icon: 'spear', category: 'Broń', description: 'Prosta broń do odpierania Cienia. Atakuj klawiszem F, gdy wróg jest blisko.' },
+    bandage: { label: 'Opatrunek', icon: 'bandage', category: 'Leczenie', description: 'Opatrz rany, aby odzyskać 28 punktów zdrowia.' },
     campfireKit: { label: 'Zestaw ogniska', icon: 'fire', category: 'Budowanie', description: 'Kliknij ten zestaw, by rozpalić ognisko w swoim miejscu.' },
     signalKit: { label: 'Zestaw sygnałowy', icon: 'signal', category: 'Cel wyprawy', description: 'Zanieś go do punktu sygnałowego na zachodzie wyspy.' }
   };
   const RECIPES = {
-    axe: { cost: { wood: 3, stone: 2 }, label: 'Kamienny topór' },
-    campfire: { cost: { wood: 4, stone: 3 }, label: 'Ognisko' },
-    signal: { cost: { wood: 6, fiber: 4, stone: 3 }, label: 'Zestaw sygnałowy' }
+    axe: { cost: { wood: 3, stone: 2 }, label: 'Kamienny topór', output: 'axe', icon: 'axe' },
+    spear: { cost: { wood: 2, stone: 2, fiber: 1 }, label: 'Włócznia z krzemieniem', output: 'spear', icon: 'spear' },
+    bandage: { cost: { fiber: 2, berries: 1 }, label: 'Opatrunek', output: 'bandage', icon: 'bandage' },
+    campfire: { cost: { wood: 4, stone: 3 }, label: 'Ognisko', output: 'campfireKit', icon: 'fire' },
+    signal: { cost: { wood: 6, fiber: 4, stone: 3 }, label: 'Zestaw sygnałowy', output: 'signalKit', icon: 'signal' }
   };
   const CONTROL_ACTIONS = [
     { id: 'up', label: 'Ruch w górę', key: 'KeyW' },
@@ -62,6 +67,9 @@
     { id: 'left', label: 'Ruch w lewo', key: 'KeyA' },
     { id: 'right', label: 'Ruch w prawo', key: 'KeyD' },
     { id: 'sprint', label: 'Sprint', key: 'ShiftLeft' },
+    { id: 'attack', label: 'Atak włócznią', key: 'KeyF' },
+    { id: 'dodge', label: 'Unik / przewrót', key: 'Space' },
+    { id: 'block', label: 'Blok', key: 'KeyR' },
     { id: 'interact', label: 'Interakcja', key: 'KeyE' },
     { id: 'use', label: 'Użyj przedmiotu', key: 'KeyQ' },
     { id: 'inventory', label: 'Plecak', key: 'KeyI' },
@@ -87,7 +95,9 @@
     crystal: '<path d="m16 3 10 8-7 17H9L2 11z"/><path d="m2 11 8 2 6-10 3 18M10 13l-1 15M10 13l9-2 7-1"/>',
     axe: '<path d="M5 25 17 9"/><path d="M15 5c5-3 10-1 12 3l-7 7-6-4z"/><path d="m18 8 4 4"/>',
     fire: '<path d="M6 22 25 22M8 26 23 26"/><path d="M16 21c-6-4-2-8 0-12 1 3 5 5 5 9 0 3-2 5-5 5z"/><path d="M16 21c-2-2-1-4 1-6 2 3 2 5-1 6z"/>',
-    signal: '<path d="M16 27V15"/><path d="M11 27h10"/><path d="M12 16h8l-1-6h-6z"/><path d="M10 7a9 9 0 0 1 12 0M6 3a15 15 0 0 1 20 0"/>'
+    signal: '<path d="M16 27V15"/><path d="M11 27h10"/><path d="M12 16h8l-1-6h-6z"/><path d="M10 7a9 9 0 0 1 12 0M6 3a15 15 0 0 1 20 0"/>',
+    spear: '<path d="M4 27 23 8"/><path d="m19 4 7 1-1 7-5-2-3-3z"/><path d="m7 24 2 2"/>',
+    bandage: '<path d="M8 5a4 4 0 0 0-5 5l14 14a4 4 0 0 0 5-5L8 5z"/><path d="m9 13 4-4M14 18l4-4"/><circle cx="8" cy="8" r="1"/><circle cx="19" cy="19" r="1"/>'
   };
 
   function itemIconSvg(name) {
@@ -117,6 +127,12 @@
     journalCount: $('journal-count'), soundButton: $('sound-button'),
     volumeSlider: $('volume-slider'), volumeValue: $('volume-value'),
     toast: $('toast'), context: $('context-hint'), objective: $('objective-text'),
+    staminaMeter: $('stamina-meter'), staminaValue: $('stamina-value'),
+    inventoryDetails: $('inventory-details'), inventoryEquip: $('inventory-equip'),
+    inventoryHotbar: $('inventory-hotbar'), recipeList: $('recipe-list'), recipeDetails: $('recipe-details'),
+    craftCount: $('craft-count'), toolSlotName: $('tool-slot-name'), weaponSlotName: $('weapon-slot-name'),
+    touchAttack: $('touch-attack'), touchDodge: $('touch-dodge'),
+    touchBlock: $('touch-block'),
     clock: $('day-clock'), inventory: $('inventory-list'), hotbar: $('hotbar'),
     healthMeter: $('health-meter'), hungerMeter: $('hunger-meter'), thirstMeter: $('thirst-meter'),
     healthValue: $('health-value'), hungerValue: $('hunger-value'), thirstValue: $('thirst-value'),
@@ -131,6 +147,8 @@
   let groundDetails = [];
   let keys = new Set();
   let selectedSlot = 0;
+  let selectedInventoryItem = null;
+  let selectedRecipe = 'axe';
   let paused = true;
   let lastFrame = 0;
   let accumulator = 0;
@@ -167,6 +185,9 @@
   let mapLandCellCount = 0;
   const inventoryRows = {};
   const hotbarButtons = [];
+  const inventorySlots = [];
+  const inventoryHotbarButtons = [];
+  const recipeButtons = {};
 
   function makeRandom(seed) {
     let value = seed >>> 0;
@@ -188,6 +209,14 @@
     const dy = (y - WORLD.cy) / WORLD.ry;
     const angle = Math.atan2(dy, dx);
     return Math.hypot(dx, dy) < coastRadius(angle) - (margin || 0);
+  }
+
+  function isShallowWater(x, y) {
+    const dx = (x - WORLD.cx) / WORLD.rx;
+    const dy = (y - WORLD.cy) / WORLD.ry;
+    const radius = Math.hypot(dx, dy);
+    const edge = coastRadius(Math.atan2(dy, dx));
+    return radius >= edge - 0.012 && radius < edge + 0.105;
   }
 
   function smoothstep(edge0, edge1, value) {
@@ -348,9 +377,16 @@
       : Math.floor(Math.random() * 0x7fffffff);
     state = {
       seed,
-      player: { ...START, health: 100, hunger: 84, thirst: 76 },
-      inventory: { wood: 0, stone: 0, fiber: 0, berries: 2, coconut: 1, water: 1, campfireKit: 0, signalKit: 0, crystal: 0 },
+      player: { ...START, health: 100, hunger: 84, thirst: 76, stamina: 100 },
+      inventory: { wood: 0, stone: 0, fiber: 0, berries: 2, coconut: 1, water: 1, bandage: 0, campfireKit: 0, signalKit: 0, crystal: 0, spear: 0 },
       hasAxe: false,
+      equippedTool: null,
+      equippedWeapon: null,
+      hotbar: [...HOTBAR_ITEMS],
+      dodgeCooldown: 0,
+      dodgeTimer: 0,
+      invulnerable: 0,
+      attackCooldown: 0,
       location: 'surface',
       caveReturn: null,
       caveVisited: false,
@@ -408,6 +444,19 @@
       for (const item of requiredItems) {
         if (!Number.isFinite(saved.inventory[item]) || saved.inventory[item] < 0) saved.inventory[item] = 0;
       }
+      saved.hasAxe = Boolean(saved.hasAxe);
+      saved.equippedTool = saved.hasAxe && (!Object.prototype.hasOwnProperty.call(saved, 'equippedTool') || saved.equippedTool === 'axe')
+        ? 'axe' : null;
+      saved.equippedWeapon = saved.inventory.spear > 0 && saved.equippedWeapon === 'spear' ? 'spear' : null;
+      saved.hotbar = Array.isArray(saved.hotbar) && saved.hotbar.length === HOTBAR_ITEMS.length
+        ? saved.hotbar.map((item, index) => Object.prototype.hasOwnProperty.call(ITEM_INFO, item) ? item : HOTBAR_ITEMS[index])
+        : [...HOTBAR_ITEMS];
+      saved.player.stamina = Number.isFinite(saved.player.stamina) ? clamp(saved.player.stamina, 0, 100) : 100;
+      saved.dodgeCooldown = 0;
+      saved.dodgeTimer = 0;
+      saved.dodgeDirection = null;
+      saved.invulnerable = 0;
+      saved.attackCooldown = 0;
       saved.player.x = Math.max(20, Math.min(WORLD.width - 20, Number(saved.player.x) || START.x));
       saved.player.y = Math.max(20, Math.min(WORLD.height - 20, Number(saved.player.y) || START.y));
       saved.player.health = clamp(Number(saved.player.health) || 0, 0, 100);
@@ -512,6 +561,7 @@
           phase: saved.nightHunter.phase,
           timer: clamp(Number(saved.nightHunter.timer) || 0, 0, 5),
           attacks: Math.max(0, Number(saved.nightHunter.attacks) || 0),
+          health: clamp(Number(saved.nightHunter.health) || 70, 0, 70),
           phaseAngle: Number(saved.nightHunter.phaseAngle) || 0
         }
         : null;
@@ -778,6 +828,73 @@
     if (keys.has(bindings[actionId])) return true;
     const arrowAlias = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' }[actionId];
     return Boolean(arrowAlias && bindings[actionId] === DEFAULT_BINDINGS[actionId] && keys.has(arrowAlias));
+  }
+
+  function startDodge() {
+    if (!state || paused || state.won || state.dodgeCooldown > 0) return;
+    if (state.player.stamina < 22) {
+      showToast('Brakuje energii na unik. Zatrzymaj się na chwilę, by odpocząć.');
+      return;
+    }
+    let x = (actionDown('right') ? 1 : 0) - (actionDown('left') ? 1 : 0);
+    let y = (actionDown('down') ? 1 : 0) - (actionDown('up') ? 1 : 0);
+    if (!x && !y) {
+      ({ x, y } = ({ up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } })[state.player.facing] || { x: 0, y: 1 });
+    }
+    const length = Math.hypot(x, y) || 1;
+    state.dodgeDirection = { x: x / length, y: y / length };
+    state.dodgeTimer = 0.42;
+    state.dodgeCooldown = 1.05;
+    state.invulnerable = 0.5;
+    state.player.stamina -= 22;
+    playerAnim.actionUntil = performance.now() + 420;
+    playerAnim.actionType = 'dodge';
+    spawnParticles(state.player.x, state.player.y + 4, 7, ['#d6d4bb', '#a8bdad', '#e3d4a9'], 'dust');
+    playSound('step');
+  }
+
+  function attackHunter() {
+    if (!state || paused || state.won) return;
+    if (state.equippedWeapon !== 'spear') {
+      showToast('Nie masz włóczni w dłoni. Wytwórz ją i załóż w plecaku.');
+      return;
+    }
+    const hunter = state.location === 'surface' ? state.nightHunter : null;
+    if (!hunter) {
+      showToast('Nie ma tu przeciwnika w zasięgu wzroku.');
+      return;
+    }
+    if (state.attackCooldown > 0) {
+      showToast('Odczekaj chwilę przed kolejnym pchnięciem.');
+      return;
+    }
+    const facing = ({ up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } })[state.player.facing];
+    const dx = hunter.x - state.player.x;
+    const dy = hunter.y - state.player.y;
+    const distance = Math.hypot(dx, dy);
+    const inFront = distance < 1 || (dx * facing.x + dy * facing.y) / distance > 0.12;
+    playerAnim.actionUntil = performance.now() + 420;
+    playerAnim.actionType = 'attack';
+    state.attackCooldown = 0.68;
+    if (distance > 112 || !inFront) {
+      showToast(distance > 112 ? 'Cień jest za daleko na pchnięcie włócznią.' : 'Odwróć się w stronę Cienia, zanim zaatakujesz.');
+      return;
+    }
+    hunter.health = Math.max(0, (Number.isFinite(hunter.health) ? hunter.health : 70) - 36);
+    spawnParticles(hunter.x, hunter.y, 12, ['#d3d9bb', '#e8b779', '#b6d2b6'], 'spark');
+    playSound('collect');
+    if (hunter.health <= 0) {
+      state.nightHunter = null;
+      addJournalEntry(`hunter-${Math.floor(state.elapsed)}`, 'Odparta nocna bestia', 'Włócznia wystarczyła, by odegnać Cień z dżungli. Do świtu okolica powinna być bezpieczna.');
+      showToast('Cień pada i rozpływa się w mroku. Przetrwałeś spotkanie!');
+      renderJournal();
+    } else {
+      hunter.phase = 'retreat';
+      hunter.timer = 1.2;
+      showToast(`Włócznia trafia w Cień. Pozostałe siły przeciwnika: ${hunter.health}%.`);
+    }
+    updateHud();
+    saveGame(false);
   }
 
   function openPanel(name) {
@@ -1378,7 +1495,7 @@
         const y = state.player.y + Math.sin(angle) * distance;
         if (!insideIsland(x, y, 0.08) || biomeAt(x, y).id === 'shore' ||
             state.fires.some((fire) => Math.hypot(fire.x - x, fire.y - y) < 180)) continue;
-        state.nightHunter = { x, y, phase: 'stalk', timer: 0, attacks: 0, phaseAngle: angle };
+        state.nightHunter = { x, y, phase: 'stalk', timer: 0, attacks: 0, health: 70, phaseAngle: angle };
         showToast('W ciemności coś porusza się między drzewami. Światło ognia odstrasza stworzenie.');
         playSound('warning');
         break;
@@ -1422,15 +1539,31 @@
       }
       hunter.timer -= dt;
       if (distance < 40) {
-        player.health = clamp(player.health - 14, 0, 100);
-        playerAnim.actionUntil = performance.now() + 480;
-        playerAnim.actionType = 'hurt';
-        damageFlash = 0.8;
-        spawnParticles(player.x, player.y, 14, ['#b9d1c2', '#8eaf9d', '#d2d3bb'], 'spark');
         hunter.phase = 'retreat';
         hunter.timer = 1.5;
         hunter.attacks++;
-        showToast('Cień rani cię i znika w zaroślach. Odpocznij przy ognisku.');
+        if (state.invulnerable > 0) {
+          spawnParticles(player.x, player.y, 8, ['#d8e6d4', '#b0d7d0', '#e7d8a8'], 'spark');
+          showToast('Unik udany — Cień nie dosięgnął cię!');
+        } else if (actionDown('block') && state.equippedWeapon === 'spear' && player.stamina >= 12) {
+          player.stamina -= 12;
+          player.health = clamp(player.health - 3, 0, 100);
+          playerAnim.actionUntil = performance.now() + 400;
+          playerAnim.actionType = 'block';
+          spawnParticles(player.x, player.y, 8, ['#d8d0a6', '#a8bdad'], 'spark');
+          showToast('Zasłaniasz się włócznią. Utrzymuj R, by blokować kolejne uderzenie.');
+        } else {
+          player.health = clamp(player.health - 14, 0, 100);
+          playerAnim.actionUntil = performance.now() + 480;
+          playerAnim.actionType = 'hurt';
+          damageFlash = 0.8;
+          spawnParticles(player.x, player.y, 14, ['#b9d1c2', '#8eaf9d', '#d2d3bb'], 'spark');
+          showToast(player.stamina < 12 && actionDown('block')
+            ? 'Brakuje energii na blok — Cień rani cię. Uciekaj do ognia.'
+            : actionDown('block') && state.equippedWeapon !== 'spear'
+              ? 'Do bloku potrzebujesz włóczni. Cień rani cię i znika.'
+              : 'Cień rani cię i znika w zaroślach. Odpocznij przy ognisku.');
+        }
         updateHud();
       } else if (hunter.timer <= 0) {
         hunter.phase = 'retreat';
@@ -1652,15 +1785,11 @@
   }
 
   function craft(recipeName) {
-    if (!state || paused || state.won) return;
+    if (!state || (paused && activePanel !== 'crafting') || state.won) return;
     const recipe = RECIPES[recipeName];
     if (!recipe) return;
-    if (recipeName === 'axe' && state.hasAxe) {
-      showToast('Kamienny topór jest już w twoim ekwipunku.');
-      return;
-    }
-    if (recipeName === 'signal' && state.inventory.signalKit > 0) {
-      showToast('Zestaw sygnałowy jest już gotowy. Udaj się do znacznika na zachodzie wyspy.');
+    if (recipeAlreadyMade(recipeName)) {
+      showToast(`${recipe.label} jest już w plecaku.`);
       return;
     }
     for (const [item, amount] of Object.entries(recipe.cost)) {
@@ -1670,30 +1799,50 @@
       }
     }
     for (const [item, amount] of Object.entries(recipe.cost)) state.inventory[item] -= amount;
+    if (recipe.output === 'axe') {
+      state.hasAxe = true;
+      state.inventory.axe = 1;
+      state.equippedTool = 'axe';
+    } else if (recipe.output === 'spear') {
+      state.inventory.spear++;
+      state.equippedWeapon = 'spear';
+    } else {
+      state.inventory[recipe.output]++;
+    }
     playerAnim.actionUntil = performance.now() + 480;
     playerAnim.actionType = 'craft';
-    if (recipeName === 'axe') {
-      state.hasAxe = true;
-      showToast('Wykuto kamienny topór. Zbierzesz nim więcej drewna.');
-    } else if (recipeName === 'campfire') {
-      state.inventory.campfireKit++;
-      showToast('Zestaw ogniska gotowy. Kliknij go w ekwipunku, aby rozpalić.');
-    } else {
-      state.inventory.signalKit++;
-      showToast('Masz zestaw sygnałowy. Podążaj za złotym znacznikiem na zachód.');
-    }
+    showToast(`Wytworzono: ${recipe.label}. Przedmiot trafił do plecaka.`);
     spawnParticles(state.player.x, state.player.y - 8, 16, ['#e9c874', '#c4d5a1', '#fff1c8'], 'spark');
     playSound('craft');
+    renderCraftingUi();
     updateHud();
     saveGame(false);
   }
 
+  function recipeAlreadyMade(name) {
+    const recipe = RECIPES[name];
+    if (!recipe || !state) return false;
+    if (recipe.output === 'axe') return state.hasAxe;
+    if (recipe.output === 'spear') return state.inventory.spear > 0;
+    if (recipe.output === 'signalKit') return state.inventory.signalKit > 0;
+    return false;
+  }
+
+  function canCraft(name) {
+    const recipe = RECIPES[name];
+    return Boolean(recipe && !recipeAlreadyMade(name) &&
+      Object.entries(recipe.cost).every(([item, amount]) => state.inventory[item] >= amount));
+  }
+
   function useSelected() {
-    if (!state || paused || state.won) return;
-    const item = HOTBAR_ITEMS[selectedSlot];
-    if (state.inventory[item] <= 0) {
-      showToast('Nie masz tego przedmiotu.');
-      return;
+    if (!state || (paused && activePanel !== 'inventory') || state.won) return;
+    useItem(state.hotbar[selectedSlot] || HOTBAR_ITEMS[selectedSlot]);
+  }
+
+  function useItem(item) {
+    if (!state || state.inventory[item] <= 0) {
+      showToast(`Nie masz przedmiotu: ${ITEM_INFO[item] ? ITEM_INFO[item].label.toLowerCase() : 'brak'}.`);
+      return false;
     }
     if (item === 'berries') {
       state.inventory.berries--;
@@ -1709,19 +1858,28 @@
       state.inventory.water--;
       state.player.thirst = clamp(state.player.thirst + 43, 0, 100);
       showToast('Woda przywraca siły.');
+    } else if (item === 'bandage') {
+      if (state.player.health >= 100) {
+        showToast('Nie masz żadnych ran do opatrzenia.');
+        return false;
+      }
+      state.inventory.bandage--;
+      state.player.health = clamp(state.player.health + 28, 0, 100);
+      showToast('Opatrunek przywraca 28 punktów zdrowia.');
     } else {
-      showToast('Tego surowca nie da się użyć bezpośrednio.');
-      return;
+      showToast(`${ITEM_INFO[item] ? ITEM_INFO[item].label : 'Tego przedmiotu'} nie można użyć bezpośrednio.`);
+      return false;
     }
     playerAnim.actionUntil = performance.now() + 480;
     playerAnim.actionType = item === 'water' ? 'drink' : 'eat';
     spawnParticles(state.player.x, state.player.y - 12, 5, ['#d7e7b6', '#e8a77e'], 'pickup');
     playSound(item === 'water' || item === 'coconut' ? 'water' : 'collect');
     updateHud();
+    return true;
   }
 
   function placeCampfire() {
-    if (!state || paused || state.inventory.campfireKit < 1) {
+    if (!state || (paused && activePanel !== 'inventory') || state.inventory.campfireKit < 1) {
       showToast('Nie masz zestawu ogniska.');
       return;
     }
@@ -1756,42 +1914,35 @@
       element.classList.toggle('low', value < 25);
       ui[`${key}Value`].textContent = String(value);
     }
+    ui.staminaMeter.style.width = `${Math.round(player.stamina)}%`;
+    ui.staminaMeter.classList.toggle('low', player.stamina < 24);
+    ui.staminaValue.textContent = String(Math.round(player.stamina));
     ui.statusNote.textContent = player.health < 30 ? 'Twoje zdrowie jest krytyczne. Znajdź ognisko.' :
       player.hunger < 25 || player.thirst < 25 ? 'Zapasów jest mało. Znajdź źródło lub jedzenie.' : 'Odpoczywaj i pilnuj zapasów.';
-    ui.toolStatus.textContent = state.hasAxe ? 'Topór kamienny' : inv.campfireKit > 0 ? `Ognisko ×${inv.campfireKit}` : 'Bez narzędzi';
-
-    const visibleItems = ['axe', 'wood', 'stone', 'fiber', 'berries', 'coconut', 'water', 'campfireKit', 'signalKit', 'crystal'];
-    for (const item of visibleItems) {
-      inventoryRows[item].count.textContent = item === 'axe' ? (state.hasAxe ? '✓' : '—') : String(inv[item]);
-      inventoryRows[item].row.classList.toggle('owned', item === 'axe' && state.hasAxe);
-      inventoryRows[item].row.title = ITEM_INFO[item].description;
-      if (item === 'campfireKit') {
-        inventoryRows[item].row.title = inv[item] > 0 ? ITEM_INFO[item].description : 'Zbierz materiały i wytwórz zestaw ogniska.';
-        inventoryRows[item].row.classList.toggle('usable', inv[item] > 0);
-      }
-    }
+    ui.toolStatus.textContent = state.equippedWeapon === 'spear' ? 'Włócznia gotowa' :
+      state.equippedTool === 'axe' ? 'Topór gotowy' : 'Bez wyposażenia';
+    ui.toolSlotName.textContent = state.equippedTool === 'axe' ? 'Kamienny topór' : 'Puste';
+    ui.weaponSlotName.textContent = state.equippedWeapon === 'spear' ? 'Włócznia' : 'Puste';
+    $('tool-slot').disabled = !state.hasAxe;
+    $('tool-slot').title = state.hasAxe ? 'Kliknij, aby założyć lub schować topór.' : 'Wytwórz kamienny topór w księdze receptur.';
+    $('weapon-slot').disabled = state.inventory.spear < 1;
+    $('weapon-slot').title = state.inventory.spear > 0 ? 'Kliknij, aby założyć lub schować włócznię.' : 'Wytwórz włócznię w księdze receptur.';
+    renderInventoryUi();
     for (let index = 0; index < HOTBAR_ITEMS.length; index++) {
-      const item = HOTBAR_ITEMS[index];
+      const item = state.hotbar[index] || HOTBAR_ITEMS[index];
       const button = hotbarButtons[index];
       button.classList.toggle('selected', selectedSlot === index);
-      button.disabled = inv[item] < 1;
-      button.setAttribute('aria-label', `${index + 1}: ${ITEM_INFO[item].label}, ${inv[item]}`);
-      button.title = ITEM_INFO[item].description;
-      button.querySelector('.hotbar-count').textContent = String(inv[item]);
+      button.disabled = !ITEM_INFO[item];
+      button.setAttribute('aria-label', `${index + 1}: ${ITEM_INFO[item].label}, ${inv[item] || 0}`);
+      button.title = `${ITEM_INFO[item].label}: ${ITEM_INFO[item].description}`;
+      button.querySelector('.hotbar-emoji').innerHTML = itemIconSvg(ITEM_INFO[item].icon);
+      button.querySelector('.hotbar-count').textContent = String(inv[item] || 0);
     }
-    const selected = HOTBAR_ITEMS[selectedSlot];
-    const canEat = ['berries', 'coconut', 'water'].includes(selected);
-    ui.use.disabled = !canEat || inv[selected] < 1;
+    const selected = state.hotbar[selectedSlot] || HOTBAR_ITEMS[selectedSlot];
+    const canUse = ['berries', 'coconut', 'water', 'bandage'].includes(selected);
+    ui.use.disabled = !canUse || inv[selected] < 1 || (selected === 'bandage' && player.health >= 100);
     ui.use.textContent = `Użyj: ${ITEM_INFO[selected].label} (Q)`;
-
-    for (const button of document.querySelectorAll('.recipe-card')) {
-      const recipe = RECIPES[button.dataset.recipe];
-      const hasMaterials = Object.entries(recipe.cost).every(([item, amount]) => inv[item] >= amount);
-      const alreadyMade = (button.dataset.recipe === 'axe' && state.hasAxe) ||
-        (button.dataset.recipe === 'signal' && inv.signalKit > 0);
-      button.disabled = !hasMaterials || alreadyMade;
-      button.title = alreadyMade ? 'Ten przedmiot jest już gotowy' : hasMaterials ? 'Kliknij, aby wytworzyć' : 'Brakuje materiałów';
-    }
+    renderCraftingUi();
 
     if (state.location === 'cave') {
       ui.objective.textContent = state.caveRelicFound
@@ -1823,35 +1974,237 @@
           target.type === 'fire' ? 'E · odpocznij przy ognisku' :
             `E · zbierz ${nodeLabel(target.node.type)}`;
     } else {
-      ui.context.textContent = 'WASD / strzałki · ruch  |  E · interakcja  |  Q · użyj';
+      const swimming = state.location === 'surface' && isShallowWater(player.x, player.y) && !insideIsland(player.x, player.y, 0.012);
+      ui.context.textContent = swimming
+        ? `Brodzisz w wodzie · energia ${Math.round(player.stamina)}% · wróć na ląd`
+        : 'WASD · ruch | E · akcja | Q · użyj | F · atak | Spacja · unik | R · blok';
     }
   }
 
   function buildInventoryUi() {
-    const visibleItems = ['axe', 'wood', 'stone', 'fiber', 'berries', 'coconut', 'water', 'campfireKit', 'signalKit', 'crystal'];
-    for (const item of visibleItems) {
-      const row = document.createElement('div');
-      row.className = 'inventory-item';
-      row.innerHTML = `<span class="inventory-item-copy"><span class="item-icon">${itemIconSvg(ITEM_INFO[item].icon)}</span><span class="item-copy"><b>${ITEM_INFO[item].label}</b><small>${ITEM_INFO[item].description}</small></span></span><b>${item === 'axe' ? '—' : '0'}</b>`;
-      row.title = ITEM_INFO[item].description;
-      if (item === 'campfireKit') {
-        row.addEventListener('click', placeCampfire);
+    for (let index = 0; index < 20; index++) {
+      const item = INVENTORY_ITEMS[index];
+      if (!item) {
+        const empty = document.createElement('div');
+        empty.className = 'inventory-empty';
+        empty.setAttribute('aria-hidden', 'true');
+        ui.inventory.append(empty);
+        continue;
       }
-      ui.inventory.append(row);
-      inventoryRows[item] = { row, count: row.querySelector('b') };
+      const slot = document.createElement('button');
+      slot.type = 'button';
+      slot.className = 'inventory-item';
+      slot.dataset.item = item;
+      slot.innerHTML = `<span class="item-icon">${itemIconSvg(ITEM_INFO[item].icon)}</span><b class="inventory-count"></b>`;
+      slot.title = `${ITEM_INFO[item].label} — ${ITEM_INFO[item].description}`;
+      slot.setAttribute('aria-label', ITEM_INFO[item].label);
+      slot.addEventListener('click', () => selectInventoryItem(item));
+      ui.inventory.append(slot);
+      inventorySlots.push(slot);
     }
     HOTBAR_ITEMS.forEach((item, index) => {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = `hotbar-slot${selectedSlot === index ? ' selected' : ''}`;
-      button.disabled = true;
       button.innerHTML = `<span class="hotbar-key">${index + 1}</span><span class="hotbar-emoji">${itemIconSvg(ITEM_INFO[item].icon)}</span><span class="hotbar-count">0</span>`;
-      button.title = ITEM_INFO[item].description;
-      button.addEventListener('click', () => { selectedSlot = index; updateHud(); });
+      button.addEventListener('click', () => {
+        if (activePanel === 'inventory' && selectedInventoryItem) {
+          state.hotbar[index] = selectedInventoryItem;
+          selectedSlot = index;
+          showToast(`${ITEM_INFO[selectedInventoryItem].label} przypisano do miejsca ${index + 1}.`);
+        } else selectedSlot = index;
+        updateHud();
+      });
       ui.hotbar.append(button);
       hotbarButtons.push(button);
+      const inventoryButton = button.cloneNode(true);
+      inventoryButton.classList.add('inventory-hotbar-slot');
+      inventoryButton.addEventListener('click', () => {
+        if (!selectedInventoryItem) {
+          showToast('Najpierw wybierz przedmiot z plecaka.');
+          return;
+        }
+        state.hotbar[index] = selectedInventoryItem;
+        selectedSlot = index;
+        showToast(`${ITEM_INFO[selectedInventoryItem].label} przypisano do miejsca ${index + 1}.`);
+        updateHud();
+      });
+      ui.inventoryHotbar.append(inventoryButton);
+      inventoryHotbarButtons.push(inventoryButton);
     });
+    for (const [id, tool] of [['tool-slot', 'axe'], ['weapon-slot', 'spear']]) {
+      $(id).addEventListener('click', () => {
+        selectInventoryItem(tool);
+        performInventoryAction();
+      });
+    }
+    ui.inventoryEquip.addEventListener('click', performInventoryAction);
+    renderRecipeCards();
     inventoryUiBuilt = true;
+  }
+
+  function inventoryCount(item) {
+    if (item === 'axe') return state.hasAxe ? 1 : 0;
+    return state.inventory[item] || 0;
+  }
+
+  function selectInventoryItem(item) {
+    selectedInventoryItem = item;
+    renderInventoryUi();
+  }
+
+  function renderInventoryUi() {
+    if (!inventoryUiBuilt || !state) return;
+    for (const slot of inventorySlots) {
+      const item = slot.dataset.item;
+      const amount = inventoryCount(item);
+      slot.classList.toggle('selected', selectedInventoryItem === item);
+      slot.classList.toggle('empty-stack', amount <= 0);
+      slot.querySelector('.inventory-count').textContent = amount > 0 ? String(amount) : '';
+      slot.setAttribute('aria-label', `${ITEM_INFO[item].label}, ${amount}`);
+      slot.title = `${ITEM_INFO[item].label} ×${amount} — ${ITEM_INFO[item].description}`;
+    }
+    for (let index = 0; index < inventoryHotbarButtons.length; index++) {
+      const item = state.hotbar[index] || HOTBAR_ITEMS[index];
+      inventoryHotbarButtons[index].classList.toggle('selected', selectedSlot === index);
+      inventoryHotbarButtons[index].querySelector('.hotbar-emoji').innerHTML = itemIconSvg(ITEM_INFO[item].icon);
+      const amount = inventoryCount(item);
+      inventoryHotbarButtons[index].querySelector('.hotbar-count').textContent = String(amount);
+      inventoryHotbarButtons[index].title = `${index + 1}: ${ITEM_INFO[item].label}`;
+      inventoryHotbarButtons[index].setAttribute('aria-label', `${index + 1}: ${ITEM_INFO[item].label}, ${amount}`);
+    }
+    if (!selectedInventoryItem) {
+      ui.inventoryDetails.innerHTML = '<span class="eyebrow">SZCZEGÓŁY</span><p>Wybierz przedmiot, aby zobaczyć jego opis i dostępne akcje.</p>';
+      ui.inventoryEquip.textContent = 'Wybierz przedmiot';
+      ui.inventoryEquip.disabled = true;
+      return;
+    }
+    const item = selectedInventoryItem;
+    const amount = inventoryCount(item);
+    const info = ITEM_INFO[item];
+    ui.inventoryDetails.replaceChildren();
+    const heading = document.createElement('span');
+    heading.className = 'eyebrow';
+    heading.textContent = info.category.toUpperCase();
+    const title = document.createElement('h3');
+    title.textContent = info.label;
+    const count = document.createElement('small');
+    count.textContent = `W plecaku: ${amount}`;
+    const description = document.createElement('p');
+    description.textContent = info.description;
+    ui.inventoryDetails.append(heading, title, count, description);
+    ui.inventoryEquip.disabled = amount <= 0;
+    if (item === 'axe') {
+      ui.inventoryEquip.textContent = state.equippedTool === 'axe' ? 'Odłóż topór' : 'Załóż topór';
+    } else if (item === 'spear') {
+      ui.inventoryEquip.textContent = state.equippedWeapon === 'spear' ? 'Schowaj włócznię' : 'Załóż włócznię';
+    } else if (item === 'campfireKit') {
+      ui.inventoryEquip.textContent = 'Rozpal ognisko';
+    } else if (['berries', 'coconut', 'water', 'bandage'].includes(item)) {
+      ui.inventoryEquip.textContent = 'Użyj przedmiotu';
+      ui.inventoryEquip.disabled = amount <= 0 || (item === 'bandage' && state.player.health >= 100);
+    } else {
+      ui.inventoryEquip.textContent = 'Wybierz miejsce na pasku';
+    }
+  }
+
+  function performInventoryAction() {
+    if (!state || !selectedInventoryItem) return;
+    const item = selectedInventoryItem;
+    if (item === 'axe' && state.hasAxe) {
+      state.equippedTool = state.equippedTool === 'axe' ? null : 'axe';
+      showToast(state.equippedTool ? 'Topór założony — zyskasz więcej drewna.' : 'Topór schowany.');
+    } else if (item === 'spear' && state.inventory.spear > 0) {
+      state.equippedWeapon = state.equippedWeapon === 'spear' ? null : 'spear';
+      showToast(state.equippedWeapon ? 'Włócznia gotowa. F · atak | R · blok.' : 'Włócznia schowana.');
+    } else if (item === 'campfireKit') {
+      placeCampfire();
+    } else if (['berries', 'coconut', 'water', 'bandage'].includes(item)) {
+      useItem(item);
+    } else {
+      showToast('Wybierz jedno z pięciu miejsc paska, aby przypisać do niego przedmiot.');
+    }
+    updateHud();
+    saveGame(false);
+  }
+
+  function renderRecipeCards() {
+    const entries = Object.entries(RECIPES);
+    ui.craftCount.textContent = `${entries.length} PLANÓW`;
+    ui.recipeList.replaceChildren(...entries.map(([name, recipe]) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'recipe-card';
+      button.dataset.recipe = name;
+      button.innerHTML = `<span class="recipe-icon">${itemIconSvg(recipe.icon)}</span><span class="recipe-copy"><b>${recipe.label}</b><small></small></span><span class="recipe-state"></span>`;
+      button.addEventListener('click', () => {
+        selectedRecipe = name;
+        renderCraftingUi();
+      });
+      recipeButtons[name] = button;
+      return button;
+    }));
+  }
+
+  function renderCraftingUi() {
+    if (!state || !inventoryUiBuilt) return;
+    for (const [name, button] of Object.entries(recipeButtons)) {
+      const recipe = RECIPES[name];
+      const ready = canCraft(name);
+      const alreadyMade = recipeAlreadyMade(name);
+      const materials = Object.entries(recipe.cost).map(([item, amount]) =>
+        `${ITEM_INFO[item].label.toLowerCase()} ${state.inventory[item] || 0}/${amount}`).join(' · ');
+      button.querySelector('.recipe-copy small').textContent = materials;
+      button.querySelector('.recipe-state').textContent = alreadyMade ? '✓' : ready ? 'GOTOWE' : 'BRAK';
+      button.classList.toggle('selected', selectedRecipe === name);
+      button.classList.toggle('craftable', ready);
+      button.disabled = alreadyMade;
+      button.title = alreadyMade ? 'Ten przedmiot jest już w plecaku' : ready ? 'Kliknij, aby wytworzyć' : `Brakuje składników: ${materials}`;
+    }
+    const recipe = RECIPES[selectedRecipe];
+    if (!recipe) return;
+    ui.recipeDetails.replaceChildren();
+    const heading = document.createElement('span');
+    heading.className = 'eyebrow';
+    heading.textContent = 'STÓŁ RZEMIEŚLNICZY';
+    const title = document.createElement('h3');
+    title.textContent = recipe.label;
+    const subtitle = document.createElement('p');
+    subtitle.textContent = 'Wymagane składniki';
+    const grid = document.createElement('div');
+    grid.className = 'crafting-grid';
+    const ingredients = Object.entries(recipe.cost);
+    for (let index = 0; index < 9; index++) {
+      const cell = document.createElement('div');
+      cell.className = 'craft-cell';
+      const ingredient = ingredients[index];
+      if (ingredient) {
+        const [item, amount] = ingredient;
+        const owned = state.inventory[item] || 0;
+        cell.innerHTML = `${itemIconSvg(ITEM_INFO[item].icon)}<b>${amount}</b>`;
+        cell.classList.toggle('missing', owned < amount);
+        cell.title = `${ITEM_INFO[item].label}: masz ${owned}, potrzeba ${amount}`;
+      }
+      grid.append(cell);
+    }
+    const arrow = document.createElement('span');
+    arrow.className = 'craft-arrow';
+    arrow.textContent = '→';
+    const output = document.createElement('div');
+    output.className = 'craft-output';
+    output.innerHTML = `${itemIconSvg(recipe.icon)}<span>${recipe.label}</span>`;
+    const button = document.createElement('button');
+    button.className = 'primary-button craft-submit';
+    button.type = 'button';
+    button.disabled = !canCraft(selectedRecipe);
+    button.textContent = recipeAlreadyMade(selectedRecipe) ? 'Już wytworzono' : canCraft(selectedRecipe) ? 'Wytwórz przedmiot' : 'Brakuje składników';
+    button.addEventListener('click', () => craft(selectedRecipe));
+    const note = document.createElement('small');
+    note.className = 'craft-hint';
+    note.textContent = recipeAlreadyMade(selectedRecipe)
+      ? 'Możesz wytworzyć ten przedmiot tylko raz.'
+      : 'Przedmiot trafi do plecaka. Brakujące składniki nie zostaną zużyte.';
+    ui.recipeDetails.append(heading, title, subtitle, grid, arrow, output, button, note);
   }
 
   function renderRecipeIcons() {
@@ -1907,8 +2260,13 @@
   }
 
   function movePlayer(dt) {
-    const horizontal = (actionDown('right') ? 1 : 0) - (actionDown('left') ? 1 : 0);
-    const vertical = (actionDown('down') ? 1 : 0) - (actionDown('up') ? 1 : 0);
+    let horizontal = (actionDown('right') ? 1 : 0) - (actionDown('left') ? 1 : 0);
+    let vertical = (actionDown('down') ? 1 : 0) - (actionDown('up') ? 1 : 0);
+    const dodging = state.dodgeTimer > 0 && state.dodgeDirection;
+    if (dodging) {
+      horizontal = state.dodgeDirection.x;
+      vertical = state.dodgeDirection.y;
+    }
     if (!horizontal && !vertical) {
       playerAnim.moving = false;
       playerAnim.stepClock = 0;
@@ -1919,19 +2277,22 @@
     const oldX = state.player.x;
     const oldY = state.player.y;
     const magnitude = Math.hypot(horizontal, vertical);
-    const speed = 195 * (actionDown('sprint') ? 1.45 : 1) * Math.min(dt, 0.05) / magnitude;
+    const swimming = state.location === 'surface' && isShallowWater(state.player.x, state.player.y) &&
+      !insideIsland(state.player.x, state.player.y, 0.012);
+    const sprinting = actionDown('sprint') && !swimming && state.player.stamina > 0;
+    const speed = (dodging ? 440 : swimming ? 118 : 195 * (sprinting ? 1.45 : 1)) * Math.min(dt, 0.05) / magnitude;
     const nextX = state.player.x + horizontal * speed;
     const nextY = state.player.y + vertical * speed;
     if (state.location === 'cave') {
       if (caveFloorAt(nextX, state.player.y, caveFloors)) state.player.x = nextX;
       if (caveFloorAt(state.player.x, nextY, caveFloors)) state.player.y = nextY;
     } else {
-      if (insideIsland(nextX, state.player.y, 0.012)) state.player.x = nextX;
-      if (insideIsland(state.player.x, nextY, 0.012)) state.player.y = nextY;
+      if (insideIsland(nextX, state.player.y, 0.012) || isShallowWater(nextX, state.player.y)) state.player.x = nextX;
+      if (insideIsland(state.player.x, nextY, 0.012) || isShallowWater(state.player.x, nextY)) state.player.y = nextY;
     }
     playerAnim.moving = Math.hypot(state.player.x - oldX, state.player.y - oldY) > 0;
     if (!playerAnim.moving) return;
-    playerAnim.phase += dt * (actionDown('sprint') ? 14 : 10);
+    playerAnim.phase += dt * (dodging ? 20 : sprinting ? 14 : swimming ? 5 : 10);
     playerAnim.stepClock += dt;
     if (state.location === 'surface' && Math.hypot(state.player.x - lastTrailPosition.x, state.player.y - lastTrailPosition.y) >= 30) {
       state.trail.push({ x: state.player.x, y: state.player.y });
@@ -1951,7 +2312,21 @@
     if (!state || paused || state.won) return;
     const safeDt = Math.min(dt, 0.05);
     const previousHealth = state.player.health;
+    state.dodgeCooldown = Math.max(0, state.dodgeCooldown - safeDt);
+    state.dodgeTimer = Math.max(0, state.dodgeTimer - safeDt);
+    state.invulnerable = Math.max(0, state.invulnerable - safeDt);
+    state.attackCooldown = Math.max(0, state.attackCooldown - safeDt);
+    if (actionDown('block') && state.equippedWeapon === 'spear') {
+      playerAnim.actionUntil = performance.now() + 100;
+      playerAnim.actionType = 'block';
+    }
     movePlayer(safeDt);
+    const swimming = state.location === 'surface' && isShallowWater(state.player.x, state.player.y) && !insideIsland(state.player.x, state.player.y, 0.012);
+    const sprinting = actionDown('sprint') && !swimming && state.player.stamina > 0;
+    if (swimming) state.player.stamina = Math.max(0, state.player.stamina - safeDt * 16);
+    else if (sprinting && playerAnim.moving) state.player.stamina = Math.max(0, state.player.stamina - safeDt * 5);
+    else if (state.dodgeTimer <= 0) state.player.stamina = Math.min(100, state.player.stamina + safeDt * 17);
+    if (swimming && state.player.stamina <= 0) state.player.health = Math.max(0, state.player.health - safeDt * 0.45);
     state.elapsed += safeDt;
     state.playTime += safeDt;
     if (!state.weather) state.weather = { type: 'clear', remaining: 75, flash: 0 };
@@ -2325,6 +2700,25 @@
     ctx.fillStyle = hunter.phase === 'warning' ? '#ffd18a' : '#dc9a69';
     ctx.beginPath(); ctx.ellipse(x - 5, y - 5, 2.5, 1.5, 0, 0, Math.PI * 2); ctx.ellipse(x + 5, y - 5, 2.5, 1.5, 0, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
+    ctx.fillStyle = '#09110f';
+    ctx.fillRect(x - 19, y - 33, 38, 4);
+    ctx.fillStyle = '#d27d64';
+    ctx.fillRect(x - 18, y - 32, 36 * clamp((hunter.health || 70) / 70, 0, 1), 2);
+  }
+
+  function drawShallowWater() {
+    if (state.location !== 'surface' || !isShallowWater(state.player.x, state.player.y) ||
+        insideIsland(state.player.x, state.player.y, 0.012)) return;
+    const x = state.player.x - camera.x;
+    const y = state.player.y - camera.y;
+    const ripple = 1 + Math.sin(state.elapsed * 7) * 0.07;
+    ctx.strokeStyle = '#c0e0d76b';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(x, y + 7, 18 * ripple, 7 * ripple, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#a4d5d24a';
+    ctx.beginPath(); ctx.arc(x - 10, y + 4, 2, 0, Math.PI * 2); ctx.arc(x + 11, y + 9, 1.7, 0, Math.PI * 2); ctx.fill();
   }
 
   function drawNode(node) {
@@ -2517,6 +2911,7 @@
     ctx.beginPath(); ctx.ellipse(x, y + 12, 14, 6.5, 0, 0, Math.PI * 2); ctx.fill();
     ctx.save();
     ctx.translate(x + recoil, y - bob);
+    if (action === 'dodge') ctx.rotate(progress * Math.PI * 2);
     if (side && facing === 'left') ctx.scale(-1, 1);
     const crouch = action === 'gather' || action === 'mine' ? Math.sin(progress * Math.PI) * 2.2 : 0;
     ctx.translate(0, crouch);
@@ -2527,6 +2922,19 @@
     ctx.beginPath(); ctx.roundRect(7, -10, 7, 10, 2); ctx.fill();
     ctx.strokeStyle = '#d0aa72'; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.moveTo(8, -8); ctx.lineTo(13, -3); ctx.moveTo(13, -8); ctx.lineTo(8, -3); ctx.stroke();
+    if (!['attack', 'chop', 'mine', 'gather', 'build', 'craft'].includes(action)) {
+      if (state.equippedWeapon === 'spear') {
+        ctx.strokeStyle = '#8d714c'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(9, -6); ctx.lineTo(15, -23); ctx.stroke();
+        ctx.strokeStyle = '#cbd3bd'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(15, -23); ctx.lineTo(17, -28); ctx.lineTo(18, -22); ctx.stroke();
+      } else if (state.equippedTool === 'axe') {
+        ctx.strokeStyle = '#9b7a56'; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(10, -5); ctx.lineTo(15, -17); ctx.stroke();
+        ctx.strokeStyle = '#bdc8b1'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(13, -17); ctx.lineTo(19, -20); ctx.lineTo(19, -15); ctx.stroke();
+      }
+    }
 
     const leftLeg = stride;
     const rightLeg = -stride;
@@ -2538,7 +2946,7 @@
     ctx.strokeStyle = '#e1c396'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(-8 + leftLeg * 0.35, 15); ctx.lineTo(-4 + leftLeg * 0.35, 15); ctx.moveTo(4 + rightLeg * 0.35, 15); ctx.lineTo(8 + rightLeg * 0.35, 15); ctx.stroke();
 
-    const workAction = ['chop', 'mine', 'gather', 'build', 'craft'].includes(action);
+    const workAction = ['chop', 'mine', 'gather', 'build', 'craft', 'attack', 'block'].includes(action);
     const handReach = workAction ? Math.sin(progress * Math.PI) * 7 : action === 'eat' || action === 'drink' ? 5 : 0;
     const armSwing = playerAnim.moving ? stride * 0.5 : 0;
     ctx.strokeStyle = '#bd8965'; ctx.lineWidth = 4.5;
@@ -2590,7 +2998,9 @@
   }
 
   function drawHeldTool(action, progress, reach) {
-    const angle = action === 'chop' || action === 'mine'
+    const angle = action === 'attack'
+      ? -1.5 + progress * 2.3
+      : action === 'chop' || action === 'mine'
       ? -1.35 + progress * 2.35
       : -0.75 + progress * 0.35;
     ctx.save();
@@ -2598,7 +3008,10 @@
     ctx.rotate(angle);
     ctx.strokeStyle = '#64462f'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(0, -15); ctx.stroke();
-    if (action === 'chop' && state.hasAxe) {
+    if (action === 'attack' && state.equippedWeapon === 'spear') {
+      ctx.strokeStyle = '#b7c8b3'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(-2, -13); ctx.lineTo(1, -21); ctx.lineTo(4, -13); ctx.stroke();
+    } else if (action === 'chop' && state.equippedTool === 'axe') {
       ctx.fillStyle = '#bdc8b1';
       ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(6, -18); ctx.lineTo(8, -13); ctx.lineTo(1, -10); ctx.closePath(); ctx.fill();
       ctx.strokeStyle = '#e7e4c9'; ctx.lineWidth = 1;
@@ -2757,6 +3170,7 @@
     drawSpecialObjects();
     drawWildlife();
     drawNightHunter();
+    drawShallowWater();
     drawPlayer();
     drawInteractionHint();
     drawParticles();
@@ -2874,8 +3288,14 @@
   ui.save.addEventListener('click', () => saveGame(true));
   ui.use.addEventListener('click', useSelected);
   ui.touchAction.addEventListener('click', interact);
-  for (const button of document.querySelectorAll('.recipe-card')) {
-    button.addEventListener('click', () => craft(button.dataset.recipe));
+  ui.touchAttack.addEventListener('click', attackHunter);
+  ui.touchDodge.addEventListener('click', startDodge);
+  ui.touchBlock.addEventListener('pointerdown', (event) => {
+    event.preventDefault();
+    if (!paused && state) keys.add(bindings.block);
+  });
+  for (const eventName of ['pointerup', 'pointerleave', 'pointercancel']) {
+    ui.touchBlock.addEventListener(eventName, () => keys.delete(bindings.block));
   }
 
   window.addEventListener('keydown', (event) => {
@@ -2918,6 +3338,15 @@
       saveGame(true);
       return;
     }
+    if (event.code === bindings.attack && !event.repeat) {
+      attackHunter();
+      return;
+    }
+    if (event.code === bindings.dodge && !event.repeat) {
+      event.preventDefault();
+      startDodge();
+      return;
+    }
     if (!state || paused) return;
     if (event.code === bindings.inventory && !event.repeat) {
       openPanel('inventory');
@@ -2937,7 +3366,8 @@
     }
     const movementActions = ['up', 'down', 'left', 'right', 'sprint'];
     if (movementActions.some((action) => event.code === bindings[action]) ||
-        ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) {
+        ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code) ||
+        event.code === bindings.block) {
       event.preventDefault();
       keys.add(event.code);
     }

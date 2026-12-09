@@ -15,37 +15,41 @@ Otwórz następnie <http://localhost:8000>.
 ## Jak grać
 
 - **WASD** lub **strzałki** — poruszanie się; na telefonie użyj przycisków kierunkowych na ekranie.
-- **Shift** — bieg.
+- **Shift** — bieg kosztem energii.
 - **E** — zbieranie zasobów, picie ze źródła, odpoczynek przy ognisku i rozpalenie sygnału.
-- **1–5** — wybór przedmiotu na podręcznym pasku; **Q** — użycie jagód, kokosa lub wody.
+- **1–5** — wybór przedmiotu na podręcznym pasku; **Q** — użycie wybranego przedmiotu.
+- **F** — pchnięcie włócznią; **R** — blok włócznią; **Spacja** — unik. Walka i unik zużywają energię — pasek ⚡ uzupełnia się podczas odpoczynku.
 - **E** przy zwierzęciu — spokojna obserwacja i wpis do dziennika; zwierzęta uciekają, gdy podejdziesz zbyt blisko.
-- **I** — plecak; kliknij zestaw ogniska, aby je zbudować.
-- **C** — rzemiosło; **M** — mapa; **J** — dziennik.
+- **I** — plecak: wybierz przedmiot, aby zobaczyć opis i akcje; kliknij go, a potem miejsce 1–5, by przypisać go do paska. Załóż topór lub włócznię w sekcji wyposażenia.
+- **C** — księga pięciu receptur; wybierz plan, sprawdź wymagane składniki i kliknij „Wytwórz przedmiot”. Zestaw ogniska umieść z plecaka.
+- **M** — mapa; **J** — dziennik.
 - Kliknij **Zapisz** lub naciśnij **F5**, aby zapisać grę ręcznie; postęp jest również zapisywany automatycznie.
 - **Escape** — pauza lub zamknięcie panelu.
 - W **Ustawieniach** możesz zmienić klawisze, zamienić przypisania w razie konfliktu oraz dostosować dźwięk.
 
-Opcjonalne **ziarno świata** na ekranie startowym odtwarza ten sam układ wyspy i groty. Jagody odnajdziesz na krzewach, kokosy i drewno przy palmach, kamienie na ziemi, a włókno w zaroślach. Wyspa ma cztery płynnie przechodzące w siebie obszary: plażę, tropikalny las, skaliste wzgórza i mokradła. Zwierzęta mają własne zachowania: kraby przemierzają plażę, jaszczurki uciekają w zarośla, a ptaki podrywają się do lotu. Podejdź do nich i naciśnij **E**, by zapisać obserwację w dzienniku.
+Opcjonalne **ziarno świata** na ekranie startowym odtwarza ten sam układ wyspy i groty. Jagody odnajdziesz na krzewach, kokosy i drewno przy palmach, kamienie na ziemi, a włókno w zaroślach. Wyspa ma cztery płynnie przechodzące w siebie obszary: plażę, tropikalny las, skaliste wzgórza i mokradła. Przy brzegu można brodzić, ale woda stopniowo odbiera energię — wróć na ląd, zanim całkiem opadniesz z sił. Zwierzęta mają własne zachowania: kraby przemierzają plażę, jaszczurki uciekają w zarośla, a ptaki podrywają się do lotu. Podejdź do nich i naciśnij **E**, by zapisać obserwację w dzienniku.
 
 Mapa odsłania teren podczas wędrówki, zachowuje poznane biomy i pozwala stawiać własne znaczniki. Nocą może pojawić się Cień z dżungli: jego pomruk ostrzega przed szarżą. Uciekaj do ogniska — jego światło odstrasza stworzenie. Źródło znajduje się w głębi wyspy, a wrak łodzi kryje zapasy. Wejście do groty znajdziesz na skalistym terenie; podążaj za chłodnym blaskiem kryształów i zbadaj ślad ekspedycji. Wytwórz kamienny topór, aby zbierać więcej drewna, i ognisko, przy którym odzyskasz zdrowie. Do wykonania zestawu sygnałowego potrzeba **6 drewna, 4 włókien i 3 kamieni**. Zanieś go do złotego znacznika na zachodnim brzegu i naciśnij **E**.
 
-Każdy przedmiot ma własną ikonę i opis w plecaku, pasku podręcznym oraz planach rzemiosła. Postać płynnie reaguje na kierunek i tempo ruchu, zbieranie, używanie przedmiotów, budowanie oraz osłabienie. Komunikaty informują o zdobytych zasobach i powodach nieudanych działań.
+Każdy przedmiot ma własną ikonę i opis w plecaku, pasku podręcznym oraz planach rzemiosła. Plecak ma siatkę przedmiotów, inspektor opisu i osobne miejsca na narzędzie oraz broń. Postać płynnie reaguje na kierunek i tempo ruchu, zbieranie, używanie przedmiotów, budowanie oraz osłabienie. Komunikaty informują o zdobytych zasobach i powodach nieudanych działań.
 
 ## Struktura plików
 
 ```text
 index.html  — polski interfejs, ekran startowy, HUD, atlas, dziennik i menu
 style.css   — responsywny wygląd, animowane panele i sterowanie dotykowe
-game.js     — pętla gry, Canvas, animacje, przedmioty, grota, crafting, pogoda, audio i zapis
+game.js     — pętla gry, Canvas, animacje, walka, przedmioty, grota, crafting, pogoda, audio i zapis
 README.md   — instrukcja uruchomienia i opis rozgrywki
 ```
 
 ## Mechaniki
 
 - Większa, proceduralnie kształtowana wyspa z czterema biomami, animowanym otoczeniem, cząsteczkami, kolizją z linią brzegową i kamerą podążającą za graczem.
-- Zbieranie drewna, kamienia, włókien, jagód i kokosów; ekwipunek oraz podręczny pasek.
+- Zbieranie drewna, kamienia, włókien, jagód i kokosów; 12-polowa siatka plecaka, podgląd opisów, miejsca na narzędzie i broń oraz przypisywany pasek podręczny.
 - Głód, pragnienie i zdrowie; źródło wody, jedzenie i regeneracja przy ognisku.
-- Trzy receptury, wrak z jednorazowymi zapasami, cykl dnia i nocy oraz pogoda.
+- Pięć receptur, w tym topór, włócznia, opatrunek, ognisko i zestaw sygnałowy; wrak z jednorazowymi zapasami, cykl dnia i nocy oraz pogoda.
+- Walka włócznią z nocnym Cieniem, blok, unik z krótką niewrażliwością, pasek energii i leczenie opatrunkiem.
+- Brodzenie przy brzegu z wolniejszym ruchem i stopniowym zużyciem energii; wyczerpanie w wodzie zagraża zdrowiu.
 - Seedowana grota z połączonym korytarzem, kryształami, znaleziskiem fabularnym i zapisem postępu.
 - Odkrywana mapa z kolorami biomów i kierunkiem gracza, zapisywana trasa, własne znaczniki oraz dziennik odkryć i obserwacji.
 - Animowane kraby, jaszczurki i ptaki z zachowaniami zależnymi od gatunku oraz ostrzegający przed atakiem nocny Cień, odstraszany przez ognisko.
@@ -55,11 +59,9 @@ README.md   — instrukcja uruchomienia i opis rozgrywki
 
 ## Status projektu
 
-**Zrobione:** grywalna pętla przetrwania i ratunku; cztery biomy, proceduralna wyspa i grota; zbieranie, potrzeby, ekwipunek, crafting, ognisko i sygnał; zwierzęta oraz nocny przeciwnik; mapa, dziennik, zapis i migracja starszych zapisów. Interfejs ma osobne panele, sterowanie dotykowe i konfigurowalne klawisze, a przedmioty mają własne ikony i opisy.
+**Zrobione:** grywalna pętla przetrwania i ratunku; cztery biomy, proceduralna wyspa i grota; zbieranie, potrzeby, plecak z siatką przedmiotów i inspektorem, wyposażenie, przypisywany pasek szybkiego dostępu i pięć receptur; ognisko i sygnał; walka, blok, unik, energia, opatrunek oraz brodzenie; zwierzęta i nocny przeciwnik; mapa, dziennik, zapis i migracja starszych zapisów. Interfejs ma osobne panele, sterowanie dotykowe i konfigurowalne klawisze, a każdy przedmiot ma własną ikonę i opis.
 
 **Do dalszej pracy — nie blokuje uruchomienia obecnej gry:**
 
-- Dodać walkę gracza, obronę i unik; obecnie starcie z nocnym przeciwnikiem polega na unikaniu go i szukaniu bezpieczeństwa przy ognisku.
-- Rozszerzyć poruszanie o brodzenie lub pływanie; obecnie woda jest granicą wyspy, a postać nie ma mechaniki pływania.
 - Rozbudować zawartość i progresję na podstawie testów gry, np. o kolejne cele, receptury i warianty wyposażenia.
-- Dodać automatyczne testy przeglądarkowe oraz sprawdzić wydajność i obsługę dotyku na rzeczywistych urządzeniach mobilnych.
+- Dodać automatyczne testy przeglądarkowe oraz sprawdzić wydajność i obsługę sterowania dotykowego na rzeczywistych urządzeniach mobilnych.

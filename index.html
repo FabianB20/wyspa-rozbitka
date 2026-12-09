@@ -40,6 +40,7 @@
                 <div class="need-row"><div class="need-label"><span>♥</span> Zdrowie</div><div class="meter"><div id="health-meter" class="meter-fill health-fill"></div></div><b id="health-value">100</b></div>
                 <div class="need-row"><div class="need-label"><span>◒</span> Głód</div><div class="meter"><div id="hunger-meter" class="meter-fill hunger-fill"></div></div><b id="hunger-value">85</b></div>
                 <div class="need-row"><div class="need-label"><span>◉</span> Pragnienie</div><div class="meter"><div id="thirst-meter" class="meter-fill thirst-fill"></div></div><b id="thirst-value">75</b></div>
+                <div class="need-row stamina-row"><div class="need-label"><span>⚡</span> Energia</div><div class="meter"><div id="stamina-meter" class="meter-fill stamina-fill"></div></div><b id="stamina-value">100</b></div>
               </div>
               <p id="status-note" class="status-note">Odpoczywaj i pilnuj zapasów.</p>
             </section>
@@ -47,7 +48,7 @@
             <div class="objective hud-objective"><span class="objective-icon" aria-hidden="true">⌖</span><div><small>CEL WYPRAWY</small><strong id="objective-text">Zbierz materiały na sygnał ratunkowy.</strong></div></div>
           </div>
           <div class="hud-bottom">
-            <div class="hotbar-heading"><span>PODRĘCZNY PASEK</span><span>1–5 · Q użyj · Shift bieg</span></div>
+            <div class="hotbar-heading"><span>PODRĘCZNY PASEK</span><span>1–5 · Q użyj · F atak · Spacja unik</span></div>
             <div id="hud-hotbar" class="hud-hotbar"><div id="hotbar" class="hotbar"></div><button id="use-button" class="secondary-button use-button" type="button" aria-label="Użyj wybranego przedmiotu">Użyj: —</button></div>
             <div id="context-hint" class="context-hint">WASD lub strzałki · E interakcja</div>
           </div>
@@ -92,17 +93,30 @@
             </div>
           </div>
           <div id="panel-overlay" class="overlay panel-overlay" hidden>
-            <section id="inventory-panel" class="panel-dialog" role="dialog" aria-modal="true" aria-labelledby="inventory-title" hidden>
+            <section id="inventory-panel" class="panel-dialog inventory-dialog" role="dialog" aria-modal="true" aria-labelledby="inventory-title" hidden>
               <header class="panel-header"><div><span class="eyebrow">WYPOSAŻENIE</span><h2 id="inventory-title">Plecak</h2></div><button class="close-button panel-close" type="button" aria-label="Zamknij panel">×</button></header>
-              <div class="inventory-section panel-content"><div class="section-heading"><span>ZAPASY I NARZĘDZIA</span><span id="tool-status" class="tool-status">Bez narzędzi</span></div><div id="inventory-list" class="inventory-list"></div><p class="panel-note">Kliknij zestaw ogniska, aby postawić je w swoim miejscu.</p></div>
+              <div class="inventory-layout">
+                <div class="inventory-main panel-content">
+                  <div class="section-heading"><span>PRZEDMIOTY</span><span id="tool-status" class="tool-status">Bez wyposażenia</span></div>
+                  <div id="inventory-list" class="inventory-list" aria-label="Przedmioty w plecaku"></div>
+                  <div class="inventory-hotbar-label">PODRĘCZNY PASEK <small>Wybierz przedmiot, a potem miejsce na pasku</small></div>
+                  <div id="inventory-hotbar" class="inventory-hotbar"></div>
+                </div>
+                <aside class="inventory-side">
+                  <div class="equipment-card"><span class="eyebrow">WYPOSAŻENIE</span><div class="paper-doll" aria-hidden="true"><span>◉</span><b>ROZBITEK</b></div>
+                    <div class="equipment-slots"><button id="tool-slot" class="equipment-slot" type="button"><span class="item-icon" data-icon="axe"></span><span><small>NARZĘDZIE</small><b id="tool-slot-name">Puste</b></span></button><button id="weapon-slot" class="equipment-slot" type="button"><span class="item-icon" data-icon="spear"></span><span><small>BROŃ</small><b id="weapon-slot-name">Puste</b></span></button></div>
+                  </div>
+                  <div id="inventory-details" class="item-inspector"><span class="eyebrow">SZCZEGÓŁY</span><p>Wybierz przedmiot, aby zobaczyć jego opis i dostępne akcje.</p></div>
+                  <button id="inventory-equip" class="primary-button inventory-action" type="button" disabled>Wybierz przedmiot</button>
+                </aside>
+              </div>
             </section>
-            <section id="crafting-panel" class="panel-dialog" role="dialog" aria-modal="true" aria-labelledby="crafting-title" hidden>
-              <header class="panel-header"><div><span class="eyebrow">RZEMIOSŁO</span><h2 id="crafting-title">Przy ognisku zaczyna się nadzieja</h2></div><button class="close-button panel-close" type="button" aria-label="Zamknij panel">×</button></header>
-              <div class="craft-section panel-content"><div class="section-heading"><span>DOSTĘPNE PLANY</span><span class="craft-count">3 PLANY</span></div><div class="recipe-list">
-                <button class="recipe-card" data-recipe="axe" type="button"><span class="recipe-icon" data-icon="axe"></span><span class="recipe-copy"><b>Kamienny topór</b><small>3 drewna · 2 kamienie</small></span><span class="recipe-arrow">+</span></button>
-                <button class="recipe-card" data-recipe="campfire" type="button"><span class="recipe-icon fire-icon" data-icon="fire"></span><span class="recipe-copy"><b>Ognisko</b><small>4 drewna · 3 kamienie</small></span><span class="recipe-arrow">+</span></button>
-                <button class="recipe-card signal-recipe" data-recipe="signal" type="button"><span class="recipe-icon signal-icon" data-icon="signal"></span><span class="recipe-copy"><b>Zestaw sygnałowy</b><small>6 drewna · 4 włókna · 3 kamienie</small></span><span class="recipe-arrow">+</span></button>
-              </div><p class="craft-note">Brakujące składniki nie zostaną zużyte. Topór zwiększa ilość zbieranego drewna.</p></div>
+            <section id="crafting-panel" class="panel-dialog crafting-dialog" role="dialog" aria-modal="true" aria-labelledby="crafting-title" hidden>
+              <header class="panel-header"><div><span class="eyebrow">RZEMIOSŁO</span><h2 id="crafting-title">Księga receptur</h2></div><button class="close-button panel-close" type="button" aria-label="Zamknij panel">×</button></header>
+              <div class="crafting-layout">
+                <div class="recipe-book panel-content"><div class="section-heading"><span>WSZYSTKIE PLANY</span><span id="craft-count" class="craft-count">5 PLANÓW</span></div><div id="recipe-list" class="recipe-list"></div></div>
+                <aside id="recipe-details" class="recipe-details"><span class="eyebrow">STÓŁ RZEMIEŚLNICZY</span><p>Wybierz plan z księgi, aby zobaczyć składniki.</p></aside>
+              </div>
             </section>
             <section id="settings-panel" class="panel-dialog settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
               <header class="panel-header"><div><span class="eyebrow">USTAWIENIA WYPRAWY</span><h2 id="settings-title">Sterowanie i dźwięk</h2></div><button class="close-button panel-close" type="button" aria-label="Zamknij panel">×</button></header>
@@ -154,7 +168,7 @@
               <button type="button" data-move="down" aria-label="Idź w dół">▼</button>
               <button type="button" data-move="right" aria-label="Idź w prawo">▶</button>
             </div>
-            <button id="touch-action" class="touch-action" type="button">E<br><small>AKCJA</small></button>
+            <div class="touch-actions"><button id="touch-block" class="touch-action combat-action" type="button">R<br><small>BLOK</small></button><button id="touch-attack" class="touch-action combat-action" type="button">F<br><small>ATAK</small></button><button id="touch-dodge" class="touch-action combat-action" type="button">↗<br><small>UNIK</small></button><button id="touch-action" class="touch-action" type="button">E<br><small>AKCJA</small></button></div>
           </div>
         </div>
       </div>
