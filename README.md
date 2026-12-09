@@ -31,7 +31,7 @@ Opcjonalne **ziarno świata** na ekranie startowym odtwarza ten sam układ wyspy
 
 Mapa odsłania teren podczas wędrówki, zachowuje poznane biomy i pozwala stawiać własne znaczniki. Nocą może pojawić się Cień z dżungli: jego pomruk ostrzega przed szarżą. Uciekaj do ogniska — jego światło odstrasza stworzenie. Źródło znajduje się w głębi wyspy, a wrak łodzi kryje zapasy. Wejście do groty znajdziesz na skalistym terenie; podążaj za chłodnym blaskiem kryształów i zbadaj ślad ekspedycji. Wytwórz kamienny topór, aby zbierać więcej drewna, i ognisko, przy którym odzyskasz zdrowie. Do wykonania zestawu sygnałowego potrzeba **6 drewna, 4 włókien i 3 kamieni**. Zanieś go do złotego znacznika na zachodnim brzegu i naciśnij **E**.
 
-Każdy przedmiot ma własną ikonę i opis w plecaku, pasku podręcznym oraz planach rzemiosła. Plecak ma siatkę przedmiotów, inspektor opisu i osobne miejsca na narzędzie oraz broń. Postać płynnie reaguje na kierunek i tempo ruchu, zbieranie, używanie przedmiotów, budowanie oraz osłabienie. Komunikaty informują o zdobytych zasobach i powodach nieudanych działań.
+Każdy przedmiot ma własną ikonę i opis w plecaku, pasku podręcznym oraz planach rzemiosła. Plecak ma siatkę przedmiotów, inspektor opisu i osobne miejsca na narzędzie oraz broń. Sylwetka postaci dopasowuje wygląd do kierunku: od przodu, od tyłu i z profilu. Plecak pozostaje za postacią, a krok i animacje reagują na kierunek oraz tempo ruchu, zbieranie, używanie przedmiotów, budowanie i osłabienie. Komunikaty informują o zdobytych zasobach i powodach nieudanych działań.
 
 ## Struktura plików
 
@@ -44,7 +44,7 @@ README.md   — instrukcja uruchomienia i opis rozgrywki
 
 ## Mechaniki
 
-- Większa, proceduralnie kształtowana wyspa z czterema biomami, animowanym otoczeniem, cząsteczkami, kolizją z linią brzegową i kamerą podążającą za graczem.
+- Większa, proceduralnie kształtowana wyspa z czterema biomami, animowanym otoczeniem, cząsteczkami, kolizjami z linią brzegową i przeszkodami oraz kamerą podążającą za graczem.
 - Zbieranie drewna, kamienia, włókien, jagód i kokosów; 12-polowa siatka plecaka, podgląd opisów, miejsca na narzędzie i broń oraz przypisywany pasek podręczny.
 - Głód, pragnienie i zdrowie; źródło wody, jedzenie i regeneracja przy ognisku.
 - Pięć receptur, w tym topór, włócznia, opatrunek, ognisko i zestaw sygnałowy; wrak z jednorazowymi zapasami, cykl dnia i nocy oraz pogoda.
@@ -59,7 +59,7 @@ README.md   — instrukcja uruchomienia i opis rozgrywki
 
 ## Status projektu
 
-**Zrobione:** grywalna pętla przetrwania i ratunku; cztery biomy, proceduralna wyspa i grota; zbieranie, potrzeby, plecak z siatką przedmiotów i inspektorem, wyposażenie, przypisywany pasek szybkiego dostępu i pięć receptur; ognisko i sygnał; walka, blok, unik, energia, opatrunek oraz brodzenie; zwierzęta i nocny przeciwnik; mapa, dziennik, zapis i migracja starszych zapisów. Interfejs ma osobne panele, sterowanie dotykowe i konfigurowalne klawisze, a każdy przedmiot ma własną ikonę i opis.
+**Zrobione:** grywalna pętla przetrwania i ratunku; cztery biomy, proceduralna wyspa i grota; zbieranie, potrzeby, plecak z siatką przedmiotów i inspektorem, wyposażenie, przypisywany pasek szybkiego dostępu i pięć receptur; ognisko i sygnał; walka, blok, unik, energia, opatrunek oraz brodzenie; zwierzęta i nocny przeciwnik; mapa, dziennik, zapis i migracja starszych zapisów. Interfejs ma osobne panele, sterowanie dotykowe i konfigurowalne klawisze, a każdy przedmiot ma własną ikonę i opis. Postać ma kierunkową sylwetkę z plecakiem ustawionym za nią oraz animację kroku dostosowaną do kierunku.
 
 **Do dalszej pracy — nie blokuje uruchomienia obecnej gry:**
 

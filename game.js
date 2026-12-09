@@ -3043,18 +3043,25 @@
     const crouch = action === 'gather' || action === 'mine' ? Math.sin(progress * Math.PI) * 2.2 : action === 'rest' ? 2 : 0;
     ctx.translate(0, crouch);
 
+    const backpack = side
+      ? { x: -13, y: -8, width: 8, height: 14 }
+      : { x: -7, y: facing === 'up' ? -1 : -8, width: 14, height: 13 };
     ctx.fillStyle = '#233b34';
-    ctx.beginPath(); ctx.roundRect(-10, -8, 7, 13, 2); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(backpack.x, backpack.y, backpack.width, backpack.height, 2); ctx.fill();
     ctx.strokeStyle = '#b89a6a'; ctx.lineWidth = 0.8; ctx.stroke();
     ctx.fillStyle = '#936943';
-    ctx.beginPath(); ctx.roundRect(-10, -8, 7, 4, 1); ctx.fill();
-
+    ctx.beginPath(); ctx.roundRect(backpack.x + 1, backpack.y + 1, backpack.width - 2, 4, 1); ctx.fill();
     ctx.fillStyle = '#523c2f';
-    ctx.beginPath(); ctx.roundRect(5, -12, 9, 15, 3); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(backpack.x + 1, backpack.y + 4, backpack.width - 2, backpack.height - 5, 2); ctx.fill();
     ctx.fillStyle = '#806047';
-    ctx.beginPath(); ctx.roundRect(7, -10, 7, 10, 2); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(backpack.x + 2, backpack.y + 5, backpack.width - 4, backpack.height - 7, 1.5); ctx.fill();
     ctx.strokeStyle = '#d0aa72'; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(8, -8); ctx.lineTo(13, -3); ctx.moveTo(13, -8); ctx.lineTo(8, -3); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(backpack.x + 2, backpack.y + 7);
+    ctx.lineTo(backpack.x + backpack.width - 2, backpack.y + backpack.height - 3);
+    ctx.moveTo(backpack.x + backpack.width - 2, backpack.y + 7);
+    ctx.lineTo(backpack.x + 2, backpack.y + backpack.height - 3);
+    ctx.stroke();
     if (!['attack', 'chop', 'mine', 'gather', 'build', 'craft'].includes(action)) {
       if (state.equippedWeapon === 'spear') {
         ctx.strokeStyle = '#8d714c'; ctx.lineWidth = 2.5;
@@ -3069,15 +3076,29 @@
       }
     }
 
-    const leftLeg = stride;
-    const rightLeg = -stride;
+    const legStride = facing === 'up' ? -stride : stride;
+    const leftLeg = legStride;
+    const rightLeg = -legStride;
+    const leftLegX = side ? leftLeg * 0.35 : 0;
+    const rightLegX = side ? rightLeg * 0.35 : 0;
+    const leftLegY = side ? 0 : leftLeg * 0.3;
+    const rightLegY = side ? 0 : rightLeg * 0.3;
     ctx.lineCap = 'round';
     ctx.strokeStyle = '#253b36'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(-3, 5); ctx.lineTo(-4 + leftLeg * 0.35, 12); ctx.moveTo(3, 5); ctx.lineTo(4 + rightLeg * 0.35, 12); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-3, 5); ctx.lineTo(-4 + leftLegX, 12 + leftLegY);
+    ctx.moveTo(3, 5); ctx.lineTo(4 + rightLegX, 12 + rightLegY);
+    ctx.stroke();
     ctx.strokeStyle = '#bc9b70'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(-4 + leftLeg * 0.35, 12); ctx.lineTo(-6 + leftLeg * 0.35, 14); ctx.moveTo(4 + rightLeg * 0.35, 12); ctx.lineTo(6 + rightLeg * 0.35, 14); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-4 + leftLegX, 12 + leftLegY); ctx.lineTo(-6 + leftLegX, 14 + leftLegY);
+    ctx.moveTo(4 + rightLegX, 12 + rightLegY); ctx.lineTo(6 + rightLegX, 14 + rightLegY);
+    ctx.stroke();
     ctx.strokeStyle = '#e1c396'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(-8 + leftLeg * 0.35, 15); ctx.lineTo(-4 + leftLeg * 0.35, 15); ctx.moveTo(4 + rightLeg * 0.35, 15); ctx.lineTo(8 + rightLeg * 0.35, 15); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-8 + leftLegX, 15 + leftLegY); ctx.lineTo(-4 + leftLegX, 15 + leftLegY);
+    ctx.moveTo(4 + rightLegX, 15 + rightLegY); ctx.lineTo(8 + rightLegX, 15 + rightLegY);
+    ctx.stroke();
 
     const workAction = ['chop', 'mine', 'gather', 'build', 'craft', 'attack', 'block'].includes(action);
     const handReach = workAction ? Math.sin(progress * Math.PI) * 7 : action === 'eat' || action === 'drink' ? 5 : 0;
@@ -3093,10 +3114,15 @@
     ctx.fillStyle = '#354e45';
     ctx.beginPath(); ctx.roundRect(-7, -10 + breath * 0.3, 14, 17, 4); ctx.fill();
     ctx.strokeStyle = '#a9b393'; ctx.lineWidth = 0.9; ctx.stroke();
-    ctx.fillStyle = '#b96f4f';
-    ctx.beginPath(); ctx.moveTo(-7, -7); ctx.lineTo(7, -7); ctx.lineTo(5, 4); ctx.lineTo(0, 7); ctx.lineTo(-5, 4); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#e2c58d'; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(-3, -5); ctx.lineTo(-1, 1); ctx.lineTo(3, 3); ctx.stroke();
+    if (facing === 'up') {
+      ctx.strokeStyle = '#c9b181'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(-5, -6); ctx.lineTo(-2, 1); ctx.lineTo(0, 3); ctx.lineTo(2, 1); ctx.lineTo(5, -6); ctx.stroke();
+    } else {
+      ctx.fillStyle = '#b96f4f';
+      ctx.beginPath(); ctx.moveTo(-7, -7); ctx.lineTo(7, -7); ctx.lineTo(5, 4); ctx.lineTo(0, 7); ctx.lineTo(-5, 4); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#e2c58d'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(-3, -5); ctx.lineTo(-1, 1); ctx.lineTo(3, 3); ctx.stroke();
+    }
     ctx.fillStyle = '#d9c18e';
     ctx.beginPath(); ctx.roundRect(-6, 2, 12, 3, 1); ctx.fill();
     ctx.fillStyle = '#354e45';
@@ -3107,10 +3133,10 @@
     ctx.fillStyle = '#3b302b';
     ctx.beginPath();
     if (facing === 'up') {
-      ctx.ellipse(0, -19, 7, 4.5, 0, Math.PI, Math.PI * 2);
+      ctx.ellipse(0, -16, 6.5, 6, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#bf6b50';
-      ctx.beginPath(); ctx.roundRect(-4, -17, 8, 2, 1); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(-3, -10, 6, 2, 1); ctx.fill();
     } else {
       ctx.ellipse(0, -20, 7, 4.4, 0, Math.PI, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#bd6b4c';
