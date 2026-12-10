@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#123b3b">
   <meta name="description" content="Samotny rozbitek, tajemnicza wyspa i droga do ratunku. Zagraj w przeglądarkowy survival 2D.">
+  <link rel="icon" href="data:,">
   <title>Wyspa Rozbitka — survival 2D</title>
   <link rel="stylesheet" href="style.css">
   <script src="game.js" defer></script>
@@ -23,6 +24,7 @@
         <button id="map-button" class="small-button icon-button" type="button" aria-label="Mapa wyspy (M)" title="Mapa wyspy (M)">⌖</button>
         <button id="journal-button" class="small-button icon-button" type="button" aria-label="Dziennik odkryć (J)" title="Dziennik odkryć (J)">▤</button>
         <button id="settings-button" class="small-button icon-button" type="button" aria-label="Ustawienia" title="Ustawienia">⚙</button>
+        <span id="save-status" class="save-status" role="status" aria-live="polite">Autozapis co 8 s</span>
         <button id="save-button" class="small-button icon-button" type="button" aria-label="Zapisz grę (F5)" title="Zapisz grę (F5)">↓</button>
         <button id="menu-button" class="small-button icon-button" type="button" aria-label="Pauza (Escape)" title="Pauza (Escape)">Ⅱ</button>
       </div>
@@ -114,7 +116,7 @@
             <section id="crafting-panel" class="panel-dialog crafting-dialog" role="dialog" aria-modal="true" aria-labelledby="crafting-title" hidden>
               <header class="panel-header"><div><span class="eyebrow">RZEMIOSŁO</span><h2 id="crafting-title">Księga receptur</h2></div><button class="close-button panel-close" type="button" aria-label="Zamknij panel">×</button></header>
               <div class="crafting-layout">
-                <div class="recipe-book panel-content"><div class="section-heading"><span>WSZYSTKIE PLANY</span><span id="craft-count" class="craft-count">5 PLANÓW</span></div><div id="recipe-list" class="recipe-list"></div></div>
+                <div class="recipe-book panel-content"><div class="section-heading"><span>WSZYSTKIE PLANY</span><span id="craft-count" class="craft-count">8 PLANÓW</span></div><div id="recipe-list" class="recipe-list"></div></div>
                 <aside id="recipe-details" class="recipe-details"><span class="eyebrow">STÓŁ RZEMIEŚLNICZY</span><p>Wybierz plan z księgi, aby zobaczyć składniki.</p></aside>
               </div>
             </section>

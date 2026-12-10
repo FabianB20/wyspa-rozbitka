@@ -4,6 +4,7 @@
   const WORLD = { width: 3200, height: 2200, cx: 1600, cy: 1100, rx: 1450, ry: 980 };
   const GAME_MINUTES_PER_SECOND = 1.4;
   const SAVE_KEY = 'wyspa-rozbitka-save-v1';
+  const BACKUP_SAVE_KEY = `${SAVE_KEY}-backup`;
   const CONTROLS_KEY = 'wyspa-rozbitka-controls-v1';
   const LEGACY_MAP_COLUMNS = 48;
   const LEGACY_MAP_ROWS = 34;
@@ -39,7 +40,7 @@
     { id: 'cave', name: 'Wejście do groty', x: CAVE_ENTRY.x, y: CAVE_ENTRY.y, description: 'Wąskie pęknięcie w skale prowadzi pod wyspę. Z wnętrza dobiega głuchy, regularny szmer.' }
   ];
   const HOTBAR_ITEMS = ['berries', 'coconut', 'water', 'spear', 'wood'];
-  const INVENTORY_ITEMS = ['wood', 'stone', 'fiber', 'berries', 'coconut', 'water', 'axe', 'spear', 'bandage', 'campfireKit', 'signalKit', 'crystal'];
+  const INVENTORY_ITEMS = ['wood', 'stone', 'fiber', 'berries', 'coconut', 'water', 'rawMeat', 'cookedMeat', 'axe', 'spear', 'bandage', 'campfireKit', 'barricadeKit', 'spikeTrapKit', 'shelterKit', 'signalKit', 'crystal'];
   const ITEM_INFO = {
     wood: { label: 'Drewno', icon: 'wood', category: 'Surowiec', description: 'Suche gałęzie i kawałki drewna do wytwarzania.' },
     stone: { label: 'Kamień', icon: 'stone', category: 'Surowiec', description: 'Twardy materiał na narzędzia i ognisko.' },
@@ -47,11 +48,16 @@
     berries: { label: 'Jagody', icon: 'berries', category: 'Jedzenie', description: 'Słodkie owoce, które szybko zaspokajają głód.' },
     coconut: { label: 'Kokos', icon: 'coconut', category: 'Jedzenie', description: 'Pożywienie i trochę płynu w jednej twardej łupinie.' },
     water: { label: 'Woda', icon: 'water', category: 'Zaopatrzenie', description: 'Czysta woda do ugaszenia pragnienia.' },
+    rawMeat: { label: 'Surowe mięso', icon: 'rawMeat', category: 'Jedzenie', description: 'Upolowane mięso. Można je zjeść od razu albo upiec przy ognisku.' },
+    cookedMeat: { label: 'Pieczone mięso', icon: 'cookedMeat', category: 'Jedzenie', description: 'Pożywny posiłek odzyskany z ogniska.' },
     crystal: { label: 'Kryształ', icon: 'crystal', category: 'Znalezisko', description: 'Chłodno świecący minerał z podziemnej groty.' },
     axe: { label: 'Kamienny topór', icon: 'axe', category: 'Narzędzie', description: 'Wyposażony topór zwiększa ilość zbieranego drewna.' },
-    spear: { label: 'Włócznia z krzemieniem', icon: 'spear', category: 'Broń', description: 'Prosta broń do odpierania Cienia. Atakuj klawiszem F, gdy wróg jest blisko.' },
+    spear: { label: 'Włócznia z krzemieniem', icon: 'spear', category: 'Broń', description: 'Prosta broń do polowania i odpierania zombie. Atakuj klawiszem F, gdy cel jest blisko.' },
     bandage: { label: 'Opatrunek', icon: 'bandage', category: 'Leczenie', description: 'Opatrz rany, aby odzyskać 28 punktów zdrowia.' },
     campfireKit: { label: 'Zestaw ogniska', icon: 'fire', category: 'Budowanie', description: 'Kliknij ten zestaw, by rozpalić ognisko w swoim miejscu.' },
+    barricadeKit: { label: 'Barykada', icon: 'barricade', category: 'Budowanie', description: 'Postaw drewnianą zaporę, która blokuje ruch i spowalnia nocne zombie.' },
+    spikeTrapKit: { label: 'Pułapka kolcowa', icon: 'trap', category: 'Budowanie', description: 'Pułapka rani zombie, które przez nią przechodzą. Ma trzy ładunki.' },
+    shelterKit: { label: 'Schronienie', icon: 'shelter', category: 'Budowanie', description: 'Wejdź w jego pobliże, by ukryć się przed nocnymi zombie.' },
     signalKit: { label: 'Zestaw sygnałowy', icon: 'signal', category: 'Cel wyprawy', description: 'Zanieś go do punktu sygnałowego na zachodzie wyspy.' }
   };
   const RECIPES = {
@@ -59,7 +65,10 @@
     spear: { cost: { wood: 2, stone: 2, fiber: 1 }, label: 'Włócznia z krzemieniem', output: 'spear', icon: 'spear' },
     bandage: { cost: { fiber: 2, berries: 1 }, label: 'Opatrunek', output: 'bandage', icon: 'bandage' },
     campfire: { cost: { wood: 4, stone: 3 }, label: 'Ognisko', output: 'campfireKit', icon: 'fire' },
-    signal: { cost: { wood: 6, fiber: 4, stone: 3 }, label: 'Zestaw sygnałowy', output: 'signalKit', icon: 'signal' }
+    signal: { cost: { wood: 6, fiber: 4, stone: 3 }, label: 'Zestaw sygnałowy', output: 'signalKit', icon: 'signal' },
+    barricade: { cost: { wood: 4, fiber: 2 }, label: 'Barykada', output: 'barricadeKit', icon: 'barricade' },
+    spikeTrap: { cost: { wood: 3, stone: 2, fiber: 1 }, label: 'Pułapka kolcowa', output: 'spikeTrapKit', icon: 'trap' },
+    shelter: { cost: { wood: 8, fiber: 5 }, label: 'Schronienie', output: 'shelterKit', icon: 'shelter' }
   };
   const CONTROL_ACTIONS = [
     { id: 'up', label: 'Ruch w górę', key: 'KeyW' },
@@ -92,9 +101,14 @@
     berries: '<path d="M16 8c-5-3-10 1-9 6 0 5 4 9 9 9s9-4 9-9c1-5-4-9-9-6z"/><path d="M16 8c-1-4 2-6 6-6-1 4-3 6-6 6z"/><path d="M11 13h.1M17 16h.1M13 20h.1"/>',
     coconut: '<path d="M8 7c-5 4-5 12 0 17 4 4 12 4 16 0 4-5 3-13-2-17-4-3-10-3-14 0z"/><path d="M12 9c2-2 5-2 7-1"/><circle cx="12" cy="14" r="1"/><circle cx="18" cy="13" r="1"/><circle cx="15" cy="19" r="1"/>',
     water: '<path d="M16 3C13 8 7 14 7 19a9 9 0 0 0 18 0c0-5-6-11-9-16z"/><path d="M12 20c1 2 3 3 5 3"/>',
+    rawMeat: '<path d="M5 18c0-6 6-12 13-12 5 0 9 3 9 8 0 7-6 12-13 12-5 0-9-3-9-8z"/><path d="M20 8c2-3 5-3 7-1M8 18c2-2 4-2 6 0"/>',
+    cookedMeat: '<path d="M5 18c0-6 6-12 13-12 5 0 9 3 9 8 0 7-6 12-13 12-5 0-9-3-9-8z"/><path d="M10 15h.1M17 20h.1M20 12h.1"/>',
     crystal: '<path d="m16 3 10 8-7 17H9L2 11z"/><path d="m2 11 8 2 6-10 3 18M10 13l-1 15M10 13l9-2 7-1"/>',
     axe: '<path d="M5 25 17 9"/><path d="M15 5c5-3 10-1 12 3l-7 7-6-4z"/><path d="m18 8 4 4"/>',
     fire: '<path d="M6 22 25 22M8 26 23 26"/><path d="M16 21c-6-4-2-8 0-12 1 3 5 5 5 9 0 3-2 5-5 5z"/><path d="M16 21c-2-2-1-4 1-6 2 3 2 5-1 6z"/>',
+    barricade: '<path d="M4 23h24M7 23V8h18v15M7 13h18M7 18h18"/><path d="m9 8 4 5m5 0 4-5m-13 10 4 5m5 0 4-5"/>',
+    trap: '<path d="M4 24h24M7 21l4-13 4 13 4-13 5 13"/><path d="M6 25v3m20-3v3"/>',
+    shelter: '<path d="m3 15 13-11 13 11M7 13v13h18V13M12 26v-8h8v8"/><path d="M4 28h24"/>',
     signal: '<path d="M16 27V15"/><path d="M11 27h10"/><path d="M12 16h8l-1-6h-6z"/><path d="M10 7a9 9 0 0 1 12 0M6 3a15 15 0 0 1 20 0"/>',
     spear: '<path d="M4 27 23 8"/><path d="m19 4 7 1-1 7-5-2-3-3z"/><path d="m7 24 2 2"/>',
     bandage: '<path d="M8 5a4 4 0 0 0-5 5l14 14a4 4 0 0 0 5-5L8 5z"/><path d="m9 13 4-4M14 18l4-4"/><circle cx="8" cy="8" r="1"/><circle cx="19" cy="19" r="1"/>'
@@ -112,6 +126,7 @@
     menu: $('menu-overlay'), pause: $('pause-overlay'), victory: $('victory-overlay'), death: $('death-overlay'),
     start: $('start-button'), continue: $('continue-button'), resume: $('resume-button'),
     menuButton: $('menu-button'), mainMenu: $('main-menu-button'), save: $('save-button'),
+    saveStatus: $('save-status'),
     inventoryButton: $('inventory-button'), craftButton: $('craft-button'), settingsButton: $('settings-button'),
     menuSettings: $('menu-settings-button'), pauseSettings: $('pause-settings-button'),
     panelOverlay: $('panel-overlay'), inventoryPanel: $('inventory-panel'), craftingPanel: $('crafting-panel'),
@@ -153,6 +168,7 @@
   let lastFrame = 0;
   let accumulator = 0;
   const FIXED_STEP = 1 / 60;
+  const AUTOSAVE_INTERVAL = 8;
   let lastHudUpdate = 0;
   let autosaveTimer = 0;
   let toastTimer = 0;
@@ -233,7 +249,29 @@
       const previousDistance = Math.hypot(previousX - node.x, previousY - node.y);
       if (distance <= previousDistance + 0.01) return false;
     }
+    for (const structure of state.structures || []) {
+      if (structure.type === 'barricade' && barricadeDistance(x, y, structure) < 11) return false;
+    }
     return true;
+  }
+
+  function barricadeDistance(x, y, structure) {
+    const horizontal = structure.facing === 'up' || structure.facing === 'down';
+    const ax = structure.x - (horizontal ? 34 : 0);
+    const ay = structure.y - (horizontal ? 0 : 34);
+    const bx = structure.x + (horizontal ? 34 : 0);
+    const by = structure.y + (horizontal ? 0 : 34);
+    const lengthSquared = (bx - ax) ** 2 + (by - ay) ** 2;
+    const projection = clamp(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / lengthSquared, 0, 1);
+    return Math.hypot(x - (ax + projection * (bx - ax)), y - (ay + projection * (by - ay)));
+  }
+
+  function isPlacementClear(x, y) {
+    if (!insideIsland(x, y, 0.06) || isShallowWater(x, y)) return false;
+    if (nodes.some((node) => !node.harvested && ['palm', 'tree', 'rock'].includes(node.type) &&
+      Math.hypot(node.x - x, node.y - y) < 42)) return false;
+    if ((state.structures || []).some((structure) => Math.hypot(structure.x - x, structure.y - y) < 62)) return false;
+    return !state.fires.some((fire) => Math.hypot(fire.x - x, fire.y - y) < 50);
   }
 
   function smoothstep(edge0, edge1, value) {
@@ -269,11 +307,11 @@
       if (!insideIsland(x, y, 0.06) || Math.hypot(x - START.x, y - START.y) < 140) continue;
       const biome = biomeAt(x, y);
       if (biome.id === 'shore' && random() < 0.65) {
-        generated.push({ id: generated.length, type: 'crab', x, y, homeX: x, homeY: y, phase: random() * 6.28, flee: 0 });
+        generated.push({ id: generated.length, type: 'crab', x, y, homeX: x, homeY: y, phase: random() * 6.28, flee: 0, health: 36, dead: false, respawn: 0 });
       } else if (biome.id === 'highlands' && random() < 0.72) {
-        generated.push({ id: generated.length, type: 'bird', x, y, homeX: x, homeY: y, phase: random() * 6.28, flee: 0 });
+        generated.push({ id: generated.length, type: 'bird', x, y, homeX: x, homeY: y, phase: random() * 6.28, flee: 0, health: 36, dead: false, respawn: 0 });
       } else if (biome.id === 'forest' || biome.id === 'marsh') {
-        generated.push({ id: generated.length, type: 'lizard', x, y, homeX: x, homeY: y, phase: random() * 6.28, flee: 0 });
+        generated.push({ id: generated.length, type: 'lizard', x, y, homeX: x, homeY: y, phase: random() * 6.28, flee: 0, health: 36, dead: false, respawn: 0 });
       }
     }
     return generated;
@@ -394,8 +432,8 @@
       : Math.floor(Math.random() * 0x7fffffff);
     state = {
       seed,
-      player: { ...START, health: 100, hunger: 84, thirst: 76, stamina: 100 },
-      inventory: { wood: 0, stone: 0, fiber: 0, berries: 2, coconut: 1, water: 1, bandage: 0, campfireKit: 0, signalKit: 0, crystal: 0, spear: 0 },
+      player: { ...START, health: 100, hunger: 84, thirst: 76, stamina: 100, facing: 'down' },
+      inventory: { wood: 0, stone: 0, fiber: 0, berries: 2, coconut: 1, water: 1, rawMeat: 0, cookedMeat: 0, bandage: 0, campfireKit: 0, barricadeKit: 0, spikeTrapKit: 0, shelterKit: 0, signalKit: 0, crystal: 0, spear: 0 },
       hasAxe: false,
       equippedTool: null,
       equippedWeapon: null,
@@ -410,13 +448,16 @@
       caveRelicFound: false,
       caveNodes: createCaveNodes(),
       fires: [],
+      structures: [],
       mapSeen: new Array(MAP_CELLS).fill(0),
       mapMarkers: [],
       animals: createWildlife(seed),
+      zombies: [],
       observedCreatures: [],
       discoveredBiomes: [],
-      lastHunterNight: 0,
-      nightHunter: null,
+      lastZombieNight: 0,
+      zombiesSpawned: 0,
+      zombieSpawnTimer: 0,
       discoveredLocations: ['base'],
       journal: [{ id: 'base', title: 'Brzeg rozbitka', text: 'Obudziłem się na brzegu pośród szczątków łodzi. Muszę znaleźć wodę i zebrać materiały na sygnał.', minute: 0 }],
       trail: [],
@@ -450,6 +491,7 @@
     ui.pause.hidden = true;
     ui.victory.hidden = true;
     ui.death.hidden = true;
+    autosaveTimer = AUTOSAVE_INTERVAL;
     saveGame(false);
     updateHud();
     showToast('Rozbitku, wyspa jest twoja. Zacznij od zbierania zapasów.');
@@ -457,10 +499,15 @@
 
   function loadGame() {
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return null;
-      const saved = JSON.parse(raw);
-      if (!saved || typeof saved.seed !== 'number' || !saved.player || !saved.inventory || !Array.isArray(saved.nodes)) return null;
+      const primaryRaw = localStorage.getItem(SAVE_KEY);
+      const primarySave = readSaveSnapshot(primaryRaw);
+      const backupRaw = primarySave ? null : localStorage.getItem(BACKUP_SAVE_KEY);
+      const saved = primarySave || readSaveSnapshot(backupRaw);
+      if (!saved) {
+        if (primaryRaw || backupRaw) showToast('Zapis jest uszkodzony i nie udało się go odzyskać.');
+        return null;
+      }
+      if (!primarySave) showToast('Odzyskano wyprawę z kopii zapasowej.');
       const requiredItems = Object.keys(ITEM_INFO);
       for (const item of requiredItems) {
         if (!Number.isFinite(saved.inventory[item]) || saved.inventory[item] < 0) saved.inventory[item] = 0;
@@ -501,6 +548,17 @@
         saved.player.x = CAVE_START.x;
         saved.player.y = CAVE_START.y;
       }
+      saved.nodes = saved.nodes
+        .filter((node) => node && Number.isFinite(node.id) && Number.isFinite(node.x) && Number.isFinite(node.y) &&
+          ['palm', 'tree', 'bush', 'rock', 'fiber'].includes(node.type) && insideIsland(node.x, node.y))
+        .slice(0, 165)
+        .map((node) => ({
+          id: node.id,
+          x: node.x,
+          y: node.y,
+          type: node.type,
+          harvested: Boolean(node.harvested)
+        }));
       saved.elapsed = Number(saved.elapsed) || 0;
       saved.playTime = Number(saved.playTime) || 0;
       saved.fires = Array.isArray(saved.fires) ? saved.fires.filter((fire) => Number.isFinite(fire.x) && Number.isFinite(fire.y)) : [];
@@ -570,23 +628,51 @@
             homeY: clamp(Number(animal.homeY) || animal.y, 0, WORLD.height),
             phase: Number(animal.phase) || 0,
             flee: Math.max(0, Number(animal.flee) || 0),
-            facing: animal.facing === -1 ? -1 : 1
+            facing: animal.facing === -1 ? -1 : 1,
+            health: clamp(Number(animal.health) || 36, 0, 36),
+            dead: Boolean(animal.dead),
+            respawn: clamp(Number(animal.respawn) || 0, 0, 240)
           }))
         : createWildlife(saved.seed);
-      saved.lastHunterNight = Math.max(0, Number(saved.lastHunterNight) || 0);
-      saved.nightHunter = saved.nightHunter && Number.isFinite(saved.nightHunter.x) &&
-        Number.isFinite(saved.nightHunter.y) && insideIsland(saved.nightHunter.x, saved.nightHunter.y) &&
-        ['stalk', 'warning', 'charge', 'retreat'].includes(saved.nightHunter.phase)
-        ? {
-          x: saved.nightHunter.x,
-          y: saved.nightHunter.y,
-          phase: saved.nightHunter.phase,
-          timer: clamp(Number(saved.nightHunter.timer) || 0, 0, 5),
-          attacks: Math.max(0, Number(saved.nightHunter.attacks) || 0),
-          health: clamp(Number(saved.nightHunter.health) || 70, 0, 70),
-          phaseAngle: Number(saved.nightHunter.phaseAngle) || 0
-        }
+      saved.structures = Array.isArray(saved.structures)
+        ? saved.structures.filter((structure) => structure && ['barricade', 'spikeTrap', 'shelter'].includes(structure.type) &&
+          Number.isFinite(structure.x) && Number.isFinite(structure.y) && insideIsland(structure.x, structure.y))
+          .slice(0, 80)
+          .map((structure, index) => ({
+            id: index,
+            type: structure.type,
+            x: structure.x,
+            y: structure.y,
+            facing: ['up', 'down', 'left', 'right'].includes(structure.facing) ? structure.facing : 'down',
+            health: clamp(Number(structure.health) || 100, 1, 100),
+            charges: clamp(Number.isFinite(structure.charges) ? structure.charges : 3, 0, 3)
+          }))
+        : [];
+      const legacyZombie = saved.nightHunter && Number.isFinite(saved.nightHunter.x) &&
+        Number.isFinite(saved.nightHunter.y) && insideIsland(saved.nightHunter.x, saved.nightHunter.y)
+        ? { ...saved.nightHunter, phase: ['stalk', 'warning', 'charge', 'retreat'].includes(saved.nightHunter.phase) ? saved.nightHunter.phase : 'stalk' }
         : null;
+      const savedZombies = Array.isArray(saved.zombies) ? saved.zombies : legacyZombie ? [legacyZombie] : [];
+      saved.zombies = savedZombies
+        .filter((zombie) => zombie && Number.isFinite(zombie.x) && Number.isFinite(zombie.y) &&
+          insideIsland(zombie.x, zombie.y) && ['stalk', 'warning', 'charge', 'retreat'].includes(zombie.phase))
+        .slice(0, 8)
+        .map((zombie, index) => ({
+          id: index,
+          x: zombie.x,
+          y: zombie.y,
+          phase: zombie.phase,
+          timer: clamp(Number(zombie.timer) || 0, 0, 5),
+          attacks: Math.max(0, Number(zombie.attacks) || 0),
+          health: clamp(Number(zombie.health) || 72, 0, 72),
+          phaseAngle: Number(zombie.phaseAngle) || 0,
+          trapCooldown: clamp(Number(zombie.trapCooldown) || 0, 0, 3)
+        }));
+      saved.lastZombieNight = Math.max(0, Number(saved.lastZombieNight ?? saved.lastHunterNight) || 0);
+      saved.zombiesSpawned = clamp(Number(saved.zombiesSpawned) || (legacyZombie ? 1 : 0), 0, 8);
+      saved.zombieSpawnTimer = clamp(Number(saved.zombieSpawnTimer) || 0, 0, 120);
+      delete saved.nightHunter;
+      delete saved.lastHunterNight;
       saved.trail = Array.isArray(saved.trail)
         ? saved.trail.filter((point) => Number.isFinite(point.x) && Number.isFinite(point.y) && insideIsland(point.x, point.y)).slice(-400)
         : [];
@@ -611,6 +697,7 @@
     }
     state = saved;
     nodes = saved.nodes;
+    autosaveTimer = state.playTime + AUTOSAVE_INTERVAL;
     caveFloors = createCave(saved.seed);
     createTerrain(saved.seed);
     revealAroundPlayer(235);
@@ -626,6 +713,7 @@
     ui.panelOverlay.hidden = true;
     ui.menu.hidden = true;
     ui.pause.hidden = true;
+    saveGame(false);
     if (state.won) {
       paused = true;
       ui.victory.hidden = false;
@@ -643,15 +731,51 @@
   }
 
   function saveGame(announce) {
-    if (!state) return;
+    if (!state) return false;
+    setSaveStatus('saving', 'Zapisywanie…');
     try {
       const snapshot = { ...state, player: { ...state.player }, inventory: { ...state.inventory }, fires: state.fires.map((fire) => ({ ...fire })), nodes };
+      const previousRaw = localStorage.getItem(SAVE_KEY);
+      if (previousRaw && readSaveSnapshot(previousRaw)) {
+        try {
+          localStorage.setItem(BACKUP_SAVE_KEY, previousRaw);
+        } catch (error) {
+          console.warn('Nie udało się odświeżyć kopii zapasowej zapisu.', error);
+        }
+      }
       localStorage.setItem(SAVE_KEY, JSON.stringify(snapshot));
+      autosaveTimer = state.playTime + AUTOSAVE_INTERVAL;
+      const savedAt = new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+      setSaveStatus('saved', `Zapisano ${savedAt}`);
       if (announce) showToast('Postęp zapisany na tym urządzeniu.');
+      return true;
     } catch (error) {
       console.error('Nie udało się zapisać gry.', error);
+      setSaveStatus('error', 'Błąd zapisu');
       if (announce) showToast('Nie udało się zapisać postępu. Sprawdź miejsce w pamięci przeglądarki.');
+      return false;
     }
+  }
+
+  function readSaveSnapshot(raw) {
+    if (!raw) return null;
+    try {
+      const saved = JSON.parse(raw);
+      if (!saved || !Number.isFinite(saved.seed) || !saved.player || !saved.inventory || !Array.isArray(saved.nodes)) {
+        console.warn('Zapis gry ma nieprawidłową strukturę.');
+        return null;
+      }
+      return saved;
+    } catch (error) {
+      console.warn('Nie udało się odczytać zapisu gry.', error);
+      return null;
+    }
+  }
+
+  function setSaveStatus(status, message) {
+    ui.saveStatus.dataset.state = status;
+    ui.saveStatus.textContent = message;
+    ui.saveStatus.title = message;
   }
 
   function clamp(value, min, max) {
@@ -909,15 +1033,10 @@
     playSound('step');
   }
 
-  function attackHunter() {
+  function attackTarget() {
     if (!state || paused || state.won) return;
     if (state.equippedWeapon !== 'spear') {
-      showToast('Nie masz włóczni w dłoni. Wytwórz ją i załóż w plecaku.');
-      return;
-    }
-    const hunter = state.location === 'surface' ? state.nightHunter : null;
-    if (!hunter) {
-      showToast('Nie ma tu przeciwnika w zasięgu wzroku.');
+      showToast('Do polowania i walki z zombie potrzebujesz założonej włóczni.');
       return;
     }
     if (state.attackCooldown > 0) {
@@ -925,32 +1044,58 @@
       return;
     }
     const facing = ({ up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } })[state.player.facing];
-    const dx = hunter.x - state.player.x;
-    const dy = hunter.y - state.player.y;
-    const distance = Math.hypot(dx, dy);
-    const inFront = distance < 1 || (dx * facing.x + dy * facing.y) / distance > 0.12;
     playerAnim.actionUntil = performance.now() + 420;
     playerAnim.actionType = 'attack';
     state.attackCooldown = 0.68;
-    if (distance > 112 || !inFront) {
-      showToast(distance > 112 ? 'Cień jest za daleko na pchnięcie włócznią.' : 'Odwróć się w stronę Cienia, zanim zaatakujesz.');
+    const targets = [
+      ...(state.location === 'surface' ? state.zombies.map((zombie) => ({ kind: 'zombie', target: zombie })) : []),
+      ...(state.location === 'surface' ? state.animals.filter((animal) => !animal.dead).map((animal) => ({ kind: 'animal', target: animal })) : [])
+    ].map((entry) => {
+      const dx = entry.target.x - state.player.x;
+      const dy = entry.target.y - state.player.y;
+      const distance = Math.hypot(dx, dy);
+      return { ...entry, dx, dy, distance, inFront: distance < 1 || (dx * facing.x + dy * facing.y) / distance > 0.12 };
+    }).filter((entry) => entry.inFront).sort((a, b) => a.distance - b.distance);
+    const target = targets[0];
+    if (!target || target.distance > 112) {
+      showToast(target ? 'Cel jest za daleko na pchnięcie włócznią.' : 'Odwróć się w stronę zombie lub zwierzęcia, zanim zaatakujesz.');
       return;
     }
-    hunter.health = Math.max(0, (Number.isFinite(hunter.health) ? hunter.health : 70) - 36);
-    spawnParticles(hunter.x, hunter.y, 12, ['#d3d9bb', '#e8b779', '#b6d2b6'], 'spark');
-    playSound('collect');
-    if (hunter.health <= 0) {
-      state.nightHunter = null;
-      addJournalEntry(`hunter-${Math.floor(state.elapsed)}`, 'Odparta nocna bestia', 'Włócznia wystarczyła, by odegnać Cień z dżungli. Do świtu okolica powinna być bezpieczna.');
-      showToast('Cień pada i rozpływa się w mroku. Przetrwałeś spotkanie!');
-      renderJournal();
+    if (target.kind === 'animal') {
+      const animal = target.target;
+      animal.health = Math.max(0, animal.health - 36);
+      spawnParticles(animal.x, animal.y, 10, ['#d3d9bb', '#e8b779', '#b6d2b6'], 'spark');
+      if (animal.health <= 0) {
+        animal.dead = true;
+        animal.respawn = 180;
+        animal.flee = 0;
+        const meat = animal.type === 'bird' ? 2 : 1;
+        state.inventory.rawMeat += meat;
+        showToast(`Upolowano ${CREATURE_INFO[animal.type].name}. Zdobyto ${meat} ${meat === 1 ? 'porcję' : 'porcje'} surowego mięsa.`);
+        playSound('collect');
+        updateHud();
+        saveGame(false);
+      } else {
+        animal.flee = 3;
+        showToast(`${CREATURE_INFO[animal.type].name} ucieka z raną!`);
+      }
     } else {
-      hunter.phase = 'retreat';
-      hunter.timer = 1.2;
-      showToast(`Włócznia trafia w Cień. Pozostałe siły przeciwnika: ${hunter.health}%.`);
+      const zombie = target.target;
+      zombie.health = Math.max(0, zombie.health - 36);
+      zombie.phase = 'stalk';
+      spawnParticles(zombie.x, zombie.y, 12, ['#d3d9bb', '#e8b779', '#b6d2b6'], 'spark');
+      playSound('collect');
+      if (zombie.health <= 0) {
+        state.zombies = state.zombies.filter((entry) => entry !== zombie);
+        addJournalEntry(`zombie-${Math.floor(state.elapsed)}`, 'Nocny napastnik pokonany', 'Włócznia zatrzymała kolejnego zombie. Na wyspie wciąż mogą czaić się następni.');
+        showToast('Zombie pada. Nasłuchuj — po zmroku mogą nadejść kolejni.');
+        renderJournal();
+      } else {
+        showToast(`Trafiasz zombie. Pozostałe siły: ${zombie.health}%.`);
+      }
+      updateHud();
+      saveGame(false);
     }
-    updateHud();
-    saveGame(false);
   }
 
   function openPanel(name) {
@@ -1500,6 +1645,17 @@
 
   function updateWildlife(dt) {
     for (const animal of state.animals) {
+      if (animal.dead) {
+        animal.respawn -= dt;
+        if (animal.respawn <= 0) {
+          animal.dead = false;
+          animal.health = 36;
+          animal.x = animal.homeX;
+          animal.y = animal.homeY;
+          animal.respawn = 0;
+        }
+        continue;
+      }
       animal.phase += dt * (animal.flee > 0 ? 5.2 : 0.45);
       const speed = animal.type === 'lizard' ? 112 : animal.type === 'crab' ? 66 : 78;
       const fearDistance = animal.type === 'bird' ? 205 : animal.type === 'lizard' ? 145 : 102;
@@ -1535,104 +1691,165 @@
     }
   }
 
-  function updateNightHunter(dt) {
+  function spawnZombie() {
+    for (let attempt = 0; attempt < 36; attempt++) {
+      const angle = Math.random() * Math.PI * 2;
+      const distance = 255 + Math.random() * 145;
+      const x = state.player.x + Math.cos(angle) * distance;
+      const y = state.player.y + Math.sin(angle) * distance;
+      if (!insideIsland(x, y, 0.08) || biomeAt(x, y).id === 'shore' ||
+          state.fires.some((fire) => Math.hypot(fire.x - x, fire.y - y) < 180) ||
+          state.structures.some((structure) => structure.type === 'shelter' && Math.hypot(structure.x - x, structure.y - y) < 120)) continue;
+      return { id: state.zombies.length ? Math.max(...state.zombies.map((zombie) => zombie.id)) + 1 : 0,
+        x, y, phase: 'stalk', timer: 0, attacks: 0, health: 72, phaseAngle: angle, trapCooldown: 0 };
+    }
+    return null;
+  }
+
+  function moveZombieToward(zombie, targetX, targetY, speed, dt) {
+    const dx = targetX - zombie.x;
+    const dy = targetY - zombie.y;
+    const distance = Math.hypot(dx, dy);
+    if (distance < 1) return;
+    const step = Math.min(distance, speed * dt);
+    const nextX = zombie.x + dx / distance * step;
+    const nextY = zombie.y + dy / distance * step;
+    const barricade = state.structures.find((structure) =>
+      structure.type === 'barricade' && barricadeDistance(nextX, nextY, structure) < 14);
+    if (barricade) {
+      barricade.health -= dt * 30;
+      if (barricade.health <= 0) {
+        state.structures = state.structures.filter((structure) => structure !== barricade);
+        showToast('Zombie rozbił barykadę!');
+        playSound('warning');
+      }
+      return;
+    }
+    zombie.x = nextX;
+    zombie.y = nextY;
+  }
+
+  function updateNightZombies(dt) {
     const night = isNight();
     const totalMinutes = 8 * 60 + state.elapsed * GAME_MINUTES_PER_SECOND;
     const nightId = Math.floor((totalMinutes + 19 * 60) / (24 * 60));
     if (!night) {
-      state.nightHunter = null;
+      state.zombies = [];
       return;
     }
 
-    if (!state.nightHunter && state.lastHunterNight !== nightId) {
-      state.lastHunterNight = nightId;
-      for (let attempt = 0; attempt < 28; attempt++) {
-        const angle = Math.random() * Math.PI * 2;
-        const distance = 280 + Math.random() * 110;
-        const x = state.player.x + Math.cos(angle) * distance;
-        const y = state.player.y + Math.sin(angle) * distance;
-        if (!insideIsland(x, y, 0.08) || biomeAt(x, y).id === 'shore' ||
-            state.fires.some((fire) => Math.hypot(fire.x - x, fire.y - y) < 180)) continue;
-        state.nightHunter = { x, y, phase: 'stalk', timer: 0, attacks: 0, health: 70, phaseAngle: angle };
-        showToast('W ciemności coś porusza się między drzewami. Światło ognia odstrasza stworzenie.');
-        playSound('warning');
-        break;
+    if (state.lastZombieNight !== nightId) {
+      state.lastZombieNight = nightId;
+      state.zombiesSpawned = 0;
+      state.zombieSpawnTimer = 2;
+    }
+    const day = 1 + Math.floor(totalMinutes / (24 * 60));
+    const nightlyLimit = Math.min(5, 2 + Math.floor((day - 1) / 2));
+    if (state.zombiesSpawned < nightlyLimit) {
+      state.zombieSpawnTimer -= dt;
+      if (state.zombieSpawnTimer <= 0) {
+        const groupSize = state.zombiesSpawned === 0 ? 2 : 1;
+        let spawned = 0;
+        for (let index = 0; index < groupSize && state.zombiesSpawned + spawned < nightlyLimit; index++) {
+          const zombie = spawnZombie();
+          if (!zombie) break;
+          state.zombies.push(zombie);
+          spawned++;
+        }
+        state.zombiesSpawned += spawned;
+        state.zombieSpawnTimer = spawned ? 72 : 12;
+        if (spawned) {
+          showToast(state.zombiesSpawned === spawned
+            ? 'Zapadła noc. Zombie wychodzą z dżungli — ogień, barykady i schronienie pomogą ci przetrwać.'
+            : 'Z oddali nadciąga kolejna grupa zombie.');
+          playSound('warning');
+          if (state.zombiesSpawned === spawned) {
+            addJournalEntry('zombie-outbreak', 'Nocny rozkaz', 'W ciemności zobaczyłem twarze ludzi z wraku — albo to, co z nich zostało. Wyspa nie jest bezludna. Muszę przetrwać noce, rozpalić sygnał ratunkowy i uciec, zanim oni mnie dopadną.');
+            renderJournal();
+          }
+        }
       }
     }
 
-    const hunter = state.nightHunter;
-    if (!hunter) return;
     const player = state.player;
-    const distance = Math.hypot(player.x - hunter.x, player.y - hunter.y);
-    const lit = state.fires.some((fire) => Math.hypot(fire.x - hunter.x, fire.y - hunter.y) < 165);
-    if (lit && hunter.phase !== 'retreat') {
-      hunter.phase = 'retreat';
-      hunter.timer = 1.4;
-    }
+    const protectedByShelter = state.structures.some((structure) =>
+      structure.type === 'shelter' && Math.hypot(player.x - structure.x, player.y - structure.y) < 72);
+    for (let index = state.zombies.length - 1; index >= 0; index--) {
+      const zombie = state.zombies[index];
+      zombie.trapCooldown = Math.max(0, zombie.trapCooldown - dt);
+      const distance = Math.hypot(player.x - zombie.x, player.y - zombie.y);
+      const trap = state.structures.find((structure) => structure.type === 'spikeTrap' && structure.charges > 0 &&
+        Math.hypot(zombie.x - structure.x, zombie.y - structure.y) < 27);
+      if (trap && zombie.trapCooldown <= 0) {
+        trap.charges--;
+        zombie.health = Math.max(0, zombie.health - 40);
+        zombie.trapCooldown = 0.9;
+        spawnParticles(zombie.x, zombie.y, 8, ['#d8c88b', '#a3bf89'], 'spark');
+        if (trap.charges <= 0) state.structures = state.structures.filter((structure) => structure !== trap);
+        if (zombie.health <= 0) {
+          state.zombies.splice(index, 1);
+          showToast('Pułapka zatrzymała zombie.');
+          continue;
+        }
+      }
+      const lit = state.fires.some((fire) => Math.hypot(fire.x - zombie.x, fire.y - zombie.y) < 165);
+      const sheltered = protectedByShelter || state.structures.some((structure) =>
+        structure.type === 'barricade' && barricadeDistance(player.x, player.y, structure) < 36);
+      if ((lit || sheltered) && zombie.phase !== 'retreat') {
+        zombie.phase = 'retreat';
+        zombie.timer = 1.4;
+      }
 
-    if (hunter.phase === 'stalk') {
-      if (distance < 180) {
-        hunter.phase = 'warning';
-        hunter.timer = 1.35;
-        showToast('Słyszysz niski pomruk — cień szykuje szarżę! Uciekaj do ognia.');
-        playSound('warning');
-      } else {
-        const step = Math.min(distance - 165, 72 * dt);
-        if (step > 0) {
-          hunter.x += (player.x - hunter.x) / distance * step;
-          hunter.y += (player.y - hunter.y) / distance * step;
-        }
-      }
-    } else if (hunter.phase === 'warning') {
-      hunter.timer -= dt;
-      if (hunter.timer <= 0) {
-        hunter.phase = 'charge';
-        hunter.timer = 0.55;
-      }
-    } else if (hunter.phase === 'charge') {
-      const step = Math.min(distance, 365 * dt);
-      if (distance > 0) {
-        hunter.x += (player.x - hunter.x) / distance * step;
-        hunter.y += (player.y - hunter.y) / distance * step;
-      }
-      hunter.timer -= dt;
-      if (distance < 40) {
-        hunter.phase = 'retreat';
-        hunter.timer = 1.5;
-        hunter.attacks++;
-        if (state.invulnerable > 0) {
-          spawnParticles(player.x, player.y, 8, ['#d8e6d4', '#b0d7d0', '#e7d8a8'], 'spark');
-          showToast('Unik udany — Cień nie dosięgnął cię!');
-        } else if (actionDown('block') && state.equippedWeapon === 'spear' && player.stamina >= 12) {
-          player.stamina -= 12;
-          player.health = clamp(player.health - 3, 0, 100);
-          playerAnim.actionUntil = performance.now() + 400;
-          playerAnim.actionType = 'block';
-          spawnParticles(player.x, player.y, 8, ['#d8d0a6', '#a8bdad'], 'spark');
-          showToast('Zasłaniasz się włócznią. Utrzymuj R, by blokować kolejne uderzenie.');
+      if (zombie.phase === 'stalk') {
+        if (distance < 180) {
+          zombie.phase = 'warning';
+          zombie.timer = 1.15;
+          showToast('Słyszysz jęk i ciężkie kroki — zombie szykuje się do ataku!');
+          playSound('warning');
         } else {
-          player.health = clamp(player.health - 14, 0, 100);
-          playerAnim.actionUntil = performance.now() + 480;
-          playerAnim.actionType = 'hurt';
-          damageFlash = 0.8;
-          spawnParticles(player.x, player.y, 14, ['#b9d1c2', '#8eaf9d', '#d2d3bb'], 'spark');
-          showToast(player.stamina < 12 && actionDown('block')
-            ? 'Brakuje energii na blok — Cień rani cię. Uciekaj do ognia.'
-            : actionDown('block') && state.equippedWeapon !== 'spear'
-              ? 'Do bloku potrzebujesz włóczni. Cień rani cię i znika.'
-              : 'Cień rani cię i znika w zaroślach. Odpocznij przy ognisku.');
+          moveZombieToward(zombie, player.x, player.y, 66, dt);
         }
-        updateHud();
-      } else if (hunter.timer <= 0) {
-        hunter.phase = 'retreat';
-        hunter.timer = 1.1;
+      } else if (zombie.phase === 'warning') {
+        zombie.timer -= dt;
+        if (zombie.timer <= 0) {
+          zombie.phase = 'charge';
+          zombie.timer = 0.6;
+        }
+      } else if (zombie.phase === 'charge') {
+        moveZombieToward(zombie, player.x, player.y, 310, dt);
+        zombie.timer -= dt;
+        if (distance < 40) {
+          zombie.phase = 'retreat';
+          zombie.timer = 1.5;
+          zombie.attacks++;
+          if (state.invulnerable > 0) {
+            spawnParticles(player.x, player.y, 8, ['#d8e6d4', '#b0d7d0', '#e7d8a8'], 'spark');
+            showToast('Unik udany — zombie nie zdołał cię dosięgnąć!');
+          } else if (actionDown('block') && state.equippedWeapon === 'spear' && player.stamina >= 12) {
+            player.stamina -= 12;
+            player.health = clamp(player.health - 3, 0, 100);
+            playerAnim.actionUntil = performance.now() + 400;
+            playerAnim.actionType = 'block';
+            spawnParticles(player.x, player.y, 8, ['#d8d0a6', '#a8bdad'], 'spark');
+            showToast('Zasłaniasz się włócznią przed ciosem zombie.');
+          } else {
+            player.health = clamp(player.health - 14, 0, 100);
+            playerAnim.actionUntil = performance.now() + 480;
+            playerAnim.actionType = 'hurt';
+            damageFlash = 0.8;
+            spawnParticles(player.x, player.y, 14, ['#b9d1c2', '#8eaf9d', '#d2d3bb'], 'spark');
+            showToast('Zombie cię rani! Uciekaj do ognia albo schronienia.');
+          }
+          updateHud();
+        } else if (zombie.timer <= 0) {
+          zombie.phase = 'retreat';
+          zombie.timer = 1.1;
+        }
+      } else if (zombie.phase === 'retreat') {
+        zombie.timer -= dt;
+        moveZombieToward(zombie, zombie.x + (zombie.x - player.x), zombie.y + (zombie.y - player.y), 150, dt);
+        if (zombie.timer <= 0 || distance > 520) state.zombies.splice(index, 1);
       }
-    } else if (hunter.phase === 'retreat') {
-      hunter.timer -= dt;
-      const retreatDistance = Math.max(1, distance);
-      hunter.x += (hunter.x - player.x) / retreatDistance * 185 * dt;
-      hunter.y += (hunter.y - player.y) / retreatDistance * 185 * dt;
-      if (hunter.timer <= 0 || distance > 520) state.nightHunter = null;
     }
   }
 
@@ -1670,6 +1887,7 @@
     if (springDistance < 70) return { type: 'spring', distance: springDistance, x: SPRING.x, y: SPRING.y };
     let nearest = null;
     for (const animal of state.animals) {
+      if (animal.dead) continue;
       const distance = Math.hypot(player.x - animal.x, player.y - animal.y);
       if (distance < 128 && (!nearest || distance < nearest.distance)) {
         nearest = { type: 'creature', animal, distance, x: animal.x, y: animal.y };
@@ -1805,10 +2023,15 @@
       showToast('Napij się ze źródła. Pragnienie spada.');
       playSound('water');
       updateHud();
+      saveGame(false);
       return;
     }
     if (target.type === 'fire') {
-      if (state.inventory.berries > 0) {
+      if (state.inventory.rawMeat > 0) {
+        state.inventory.rawMeat--;
+        state.inventory.cookedMeat++;
+        showToast('Upiekłeś mięso przy ognisku. Teraz jest bardziej pożywne.');
+      } else if (state.inventory.berries > 0) {
         state.inventory.berries--;
         state.player.health = clamp(state.player.health + 18, 0, 100);
         showToast('Odpoczynek przy ogniu i porcja jagód przywracają siły.');
@@ -1819,6 +2042,7 @@
       spawnParticles(target.x, target.y - 9, 8, ['#efaa5f', '#ffdc9b'], 'spark');
       playSound('fire');
       updateHud();
+      saveGame(false);
       return;
     }
     const node = target.node;
@@ -1849,6 +2073,7 @@
     }
     showToast(message);
     updateHud();
+    saveGame(false);
   }
 
   function craft(recipeName) {
@@ -1907,7 +2132,9 @@
   }
 
   function useItem(item) {
-    if (!state || state.inventory[item] <= 0) {
+    if (!state) return false;
+    if (['campfireKit', 'barricadeKit', 'spikeTrapKit', 'shelterKit'].includes(item)) return placeBuildable(item);
+    if (state.inventory[item] <= 0) {
       showToast(`Nie masz przedmiotu: ${ITEM_INFO[item] ? ITEM_INFO[item].label.toLowerCase() : 'brak'}.`);
       return false;
     }
@@ -1925,6 +2152,16 @@
       state.inventory.water--;
       state.player.thirst = clamp(state.player.thirst + 43, 0, 100);
       showToast('Woda przywraca siły.');
+    } else if (item === 'rawMeat') {
+      state.inventory.rawMeat--;
+      state.player.hunger = clamp(state.player.hunger + 18, 0, 100);
+      state.player.health = clamp(state.player.health - 4, 0, 100);
+      showToast('Surowe mięso zaspokaja głód, ale osłabia organizm.');
+    } else if (item === 'cookedMeat') {
+      state.inventory.cookedMeat--;
+      state.player.hunger = clamp(state.player.hunger + 36, 0, 100);
+      state.player.health = clamp(state.player.health + 4, 0, 100);
+      showToast('Pieczone mięso przywraca sytość i trochę zdrowia.');
     } else if (item === 'bandage') {
       if (state.player.health >= 100) {
         showToast('Nie masz żadnych ran do opatrzenia.');
@@ -1942,6 +2179,7 @@
     spawnParticles(state.player.x, state.player.y - 12, 5, ['#d7e7b6', '#e8a77e'], 'pickup');
     playSound(item === 'water' || item === 'coconut' ? 'water' : 'collect');
     updateHud();
+    saveGame(false);
     return true;
   }
 
@@ -1969,6 +2207,48 @@
     saveGame(false);
   }
 
+  function placeBuildable(item) {
+    if (item === 'campfireKit') {
+      if (state.inventory.campfireKit < 1) {
+        showToast('Nie masz zestawu ogniska.');
+        return false;
+      }
+      placeCampfire();
+      return true;
+    }
+    const type = ({ barricadeKit: 'barricade', spikeTrapKit: 'spikeTrap', shelterKit: 'shelter' })[item];
+    if (!type || state.inventory[item] < 1) {
+      showToast(`Nie masz przedmiotu: ${ITEM_INFO[item].label.toLowerCase()}.`);
+      return false;
+    }
+    const direction = ({ up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } })[state.player.facing];
+    const x = state.player.x + direction.x * 54;
+    const y = state.player.y + direction.y * 54;
+    if (!isPlacementClear(x, y)) {
+      showToast('Nie ma tu miejsca na budowę. Odsuń się od drzew, skał i innych konstrukcji.');
+      return false;
+    }
+    state.structures.push({
+      id: state.structures.length ? Math.max(...state.structures.map((structure) => structure.id)) + 1 : 0,
+      type,
+      x,
+      y,
+      facing: state.player.facing,
+      health: 100,
+      charges: 3
+    });
+    state.inventory[item]--;
+    playerAnim.actionUntil = performance.now() + 480;
+    playerAnim.actionType = 'build';
+    spawnParticles(x, y - 6, 14, ['#ffda88', '#c4d5a1', '#fff0b7'], 'spark');
+    showToast(type === 'shelter' ? 'Schronienie gotowe. Ukryj się w nim, gdy zapadnie noc.' :
+      type === 'spikeTrap' ? 'Pułapka kolcowa uzbrojona.' : 'Barykada postawiona.');
+    playSound('craft');
+    updateHud();
+    saveGame(false);
+    return true;
+  }
+
   function updateHud() {
     if (!state) return;
     const inv = state.inventory;
@@ -1984,8 +2264,11 @@
     ui.staminaMeter.style.width = `${Math.round(player.stamina)}%`;
     ui.staminaMeter.classList.toggle('low', player.stamina < 24);
     ui.staminaValue.textContent = String(Math.round(player.stamina));
-    ui.statusNote.textContent = player.health < 30 ? 'Twoje zdrowie jest krytyczne. Znajdź ognisko.' :
-      player.hunger < 25 || player.thirst < 25 ? 'Zapasów jest mało. Znajdź źródło lub jedzenie.' : 'Odpoczywaj i pilnuj zapasów.';
+    ui.statusNote.textContent = state.zombies.length
+      ? `${state.zombies.length} zombie w pobliżu! Użyj włóczni, ognia lub schronienia.`
+      : isNight() ? 'Nocą przychodzą zombie. Przygotuj ognisko i zbuduj obronę.' :
+        player.health < 30 ? 'Twoje zdrowie jest krytyczne. Znajdź ognisko.' :
+          player.hunger < 25 || player.thirst < 25 ? 'Zapasów jest mało. Znajdź źródło lub jedzenie.' : 'Odpoczywaj i pilnuj zapasów.';
     ui.toolStatus.textContent = state.equippedWeapon === 'spear' ? 'Włócznia gotowa' :
       state.equippedTool === 'axe' ? 'Topór gotowy' : 'Bez wyposażenia';
     ui.toolSlotName.textContent = state.equippedTool === 'axe' ? 'Kamienny topór' : 'Puste';
@@ -1998,17 +2281,28 @@
     for (let index = 0; index < HOTBAR_ITEMS.length; index++) {
       const item = state.hotbar[index] || HOTBAR_ITEMS[index];
       const button = hotbarButtons[index];
+      const amount = inv[item] || 0;
+      const previousAmount = Number(button.dataset.itemCount);
+      if (button.dataset.itemId === item && Number.isFinite(previousAmount) && amount > previousAmount) {
+        button.classList.remove('item-gained');
+        void button.offsetWidth;
+        button.classList.add('item-gained');
+      }
+      button.dataset.itemId = item;
+      button.dataset.itemCount = String(amount);
       button.classList.toggle('selected', selectedSlot === index);
       button.disabled = !ITEM_INFO[item];
-      button.setAttribute('aria-label', `${index + 1}: ${ITEM_INFO[item].label}, ${inv[item] || 0}`);
+      button.setAttribute('aria-label', `${index + 1}: ${ITEM_INFO[item].label}, ${amount}`);
       button.title = `${ITEM_INFO[item].label}: ${ITEM_INFO[item].description}`;
       button.querySelector('.hotbar-emoji').innerHTML = itemIconSvg(ITEM_INFO[item].icon);
-      button.querySelector('.hotbar-count').textContent = String(inv[item] || 0);
+      button.querySelector('.hotbar-count').textContent = String(amount);
     }
     const selected = state.hotbar[selectedSlot] || HOTBAR_ITEMS[selectedSlot];
-    const canUse = ['berries', 'coconut', 'water', 'bandage'].includes(selected);
+    const canUse = ['berries', 'coconut', 'water', 'rawMeat', 'cookedMeat', 'bandage',
+      'campfireKit', 'barricadeKit', 'spikeTrapKit', 'shelterKit'].includes(selected);
     ui.use.disabled = !canUse || inv[selected] < 1 || (selected === 'bandage' && player.health >= 100);
-    ui.use.textContent = `Użyj: ${ITEM_INFO[selected].label} (Q)`;
+    const selectedIsBuildable = ['campfireKit', 'barricadeKit', 'spikeTrapKit', 'shelterKit'].includes(selected);
+    ui.use.textContent = `${selectedIsBuildable ? 'Postaw' : 'Użyj'}: ${ITEM_INFO[selected].label} (Q)`;
     renderCraftingUi();
 
     if (state.location === 'cave') {
@@ -2037,7 +2331,7 @@
             target.type === 'caveExit' ? 'E · wróć na powierzchnię' :
               target.type === 'caveCrystal' ? 'E · zbierz świecący kryształ' :
                 target.type === 'caveRelic' ? 'E · zbadaj metaliczny ślad' :
-          target.type === 'creature' ? `E · obserwuj ${CREATURE_INFO[target.animal.type].name}` :
+          target.type === 'creature' ? `E · obserwuj ${CREATURE_INFO[target.animal.type].name}${state.equippedWeapon === 'spear' ? ' | F · poluj' : ''}` :
           target.type === 'fire' ? 'E · odpocznij przy ognisku' :
             `E · zbierz ${nodeLabel(target.node.type)}`;
     } else {
@@ -2165,9 +2459,9 @@
       ui.inventoryEquip.textContent = state.equippedTool === 'axe' ? 'Odłóż topór' : 'Załóż topór';
     } else if (item === 'spear') {
       ui.inventoryEquip.textContent = state.equippedWeapon === 'spear' ? 'Schowaj włócznię' : 'Załóż włócznię';
-    } else if (item === 'campfireKit') {
-      ui.inventoryEquip.textContent = 'Rozpal ognisko';
-    } else if (['berries', 'coconut', 'water', 'bandage'].includes(item)) {
+    } else if (['campfireKit', 'barricadeKit', 'spikeTrapKit', 'shelterKit'].includes(item)) {
+      ui.inventoryEquip.textContent = item === 'campfireKit' ? 'Rozpal ognisko' : 'Postaw konstrukcję';
+    } else if (['berries', 'coconut', 'water', 'rawMeat', 'cookedMeat', 'bandage'].includes(item)) {
       ui.inventoryEquip.textContent = 'Użyj przedmiotu';
       ui.inventoryEquip.disabled = amount <= 0 || (item === 'bandage' && state.player.health >= 100);
     } else {
@@ -2184,9 +2478,9 @@
     } else if (item === 'spear' && state.inventory.spear > 0) {
       state.equippedWeapon = state.equippedWeapon === 'spear' ? null : 'spear';
       showToast(state.equippedWeapon ? 'Włócznia gotowa. F · atak | R · blok.' : 'Włócznia schowana.');
-    } else if (item === 'campfireKit') {
-      placeCampfire();
-    } else if (['berries', 'coconut', 'water', 'bandage'].includes(item)) {
+    } else if (['campfireKit', 'barricadeKit', 'spikeTrapKit', 'shelterKit'].includes(item)) {
+      placeBuildable(item);
+    } else if (['berries', 'coconut', 'water', 'rawMeat', 'cookedMeat', 'bandage'].includes(item)) {
       useItem(item);
     } else {
       showToast('Wybierz jedno z pięciu miejsc paska, aby przypisać do niego przedmiot.');
@@ -2456,7 +2750,7 @@
     }
     if (state.location === 'surface') {
       updateWildlife(safeDt);
-      updateNightHunter(safeDt);
+      updateNightZombies(safeDt);
     }
     updateParticles(safeDt);
     if (state.player.health <= 0) {
@@ -2468,7 +2762,7 @@
       showToast('Siły cię opuściły. Zapis pozostał dostępny — spróbuj ponownie.');
     }
     if (state.playTime >= autosaveTimer) {
-      autosaveTimer = state.playTime + 12;
+      autosaveTimer = state.playTime + AUTOSAVE_INTERVAL;
       saveGame(false);
     }
   }
@@ -2709,6 +3003,7 @@
 
   function drawWildlife(foreground) {
     for (const animal of state.animals) {
+      if (animal.dead) continue;
       if ((animal.y > state.player.y) !== foreground) continue;
       const x = animal.x - camera.x;
       const y = animal.y - camera.y;
@@ -2777,40 +3072,115 @@
     }
   }
 
-  function drawNightHunter() {
-    const hunter = state.nightHunter;
-    if (!hunter) return;
-    const x = hunter.x - camera.x;
-    const y = hunter.y - camera.y;
+  function drawNightZombie(zombie) {
+    const x = zombie.x - camera.x;
+    const y = zombie.y - camera.y;
     if (x < -65 || y < -65 || x > viewWidth + 65 || y > viewHeight + 65) return;
-    const pulse = 0.75 + (Math.sin(performance.now() / 105) + 1) * 0.18;
+    const pulse = 0.75 + (Math.sin(performance.now() / 105 + zombie.id) + 1) * 0.18;
+    const stagger = zombie.phase === 'warning' ? Math.sin(performance.now() / 70) * 2 : 0;
+    const gait = Math.sin(state.elapsed * 7 + zombie.id) * (zombie.phase === 'charge' ? 3 : 1);
     ctx.save();
-    if (hunter.phase === 'warning') {
+    if (zombie.phase === 'warning') {
       ctx.strokeStyle = `rgba(218,105,82,${0.35 + pulse * 0.3})`;
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(x, y, 25 + pulse * 8, 0, Math.PI * 2); ctx.stroke();
     }
-    ctx.fillStyle = '#0c1820d9';
+    ctx.fillStyle = '#18251d70';
     ctx.beginPath();
-    ctx.moveTo(x, y - 24);
-    ctx.quadraticCurveTo(x + 24, y - 10, x + 16, y + 7);
-    ctx.lineTo(x + 23, y + 14);
-    ctx.lineTo(x + 4, y + 11);
-    ctx.lineTo(x, y + 19);
-    ctx.lineTo(x - 6, y + 11);
-    ctx.lineTo(x - 23, y + 14);
-    ctx.lineTo(x - 15, y + 4);
-    ctx.quadraticCurveTo(x - 23, y - 10, x, y - 24);
+    ctx.ellipse(x, y + 8, 17, 6, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.shadowColor = '#f2a66f';
+    ctx.strokeStyle = '#485f43';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x - 6, y + 6); ctx.lineTo(x - 8 + gait, y + 15);
+    ctx.moveTo(x + 6, y + 6); ctx.lineTo(x + 8 - gait, y + 15);
+    ctx.stroke();
+    ctx.strokeStyle = '#65764b';
+    ctx.lineWidth = zombie.phase === 'charge' ? 5 : 4;
+    ctx.beginPath();
+    ctx.moveTo(x - 8, y - 4); ctx.lineTo(x - 16, y + 4 + stagger);
+    ctx.moveTo(x + 8, y - 4); ctx.lineTo(x + 16, y + 3 - stagger);
+    ctx.stroke();
+    ctx.fillStyle = '#536944';
+    ctx.beginPath();
+    ctx.ellipse(x, y - 1 + stagger, 10, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#715b45';
+    ctx.beginPath(); ctx.ellipse(x - 2, y + 5, 6, 5, -0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#8b9861';
+    ctx.beginPath();
+    ctx.ellipse(x, y - 17 + stagger, 8, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#9b3735';
+    ctx.beginPath(); ctx.ellipse(x - 3, y - 18 + stagger, 1.6, 1.2, 0, 0, Math.PI * 2); ctx.ellipse(x + 3, y - 18 + stagger, 1.6, 1.2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#c4b987';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x - 2, y - 12 + stagger); ctx.lineTo(x + 3, y - 12 + stagger); ctx.stroke();
+    ctx.shadowColor = '#e96e54';
     ctx.shadowBlur = 9 + pulse * 7;
-    ctx.fillStyle = hunter.phase === 'warning' ? '#ffd18a' : '#dc9a69';
-    ctx.beginPath(); ctx.ellipse(x - 5, y - 5, 2.5, 1.5, 0, 0, Math.PI * 2); ctx.ellipse(x + 5, y - 5, 2.5, 1.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = zombie.phase === 'warning' ? '#ffd18a' : '#e36d52';
+    ctx.beginPath(); ctx.arc(x - 3, y - 18 + stagger, 1, 0, Math.PI * 2); ctx.arc(x + 3, y - 18 + stagger, 1, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
     ctx.fillStyle = '#09110f';
     ctx.fillRect(x - 19, y - 33, 38, 4);
     ctx.fillStyle = '#d27d64';
-    ctx.fillRect(x - 18, y - 32, 36 * clamp((hunter.health || 70) / 70, 0, 1), 2);
+    ctx.fillRect(x - 18, y - 32, 36 * clamp(zombie.health / 72, 0, 1), 2);
+  }
+
+  function drawStructures(foreground) {
+    for (const structure of state.structures) {
+      if ((structure.y > state.player.y) !== foreground) continue;
+      const x = structure.x - camera.x;
+      const y = structure.y - camera.y;
+      if (x < -70 || y < -70 || x > viewWidth + 70 || y > viewHeight + 70) continue;
+      ctx.save();
+      ctx.fillStyle = '#152c2470';
+      ctx.beginPath(); ctx.ellipse(x, y + 9, structure.type === 'shelter' ? 38 : 32, 9, 0, 0, Math.PI * 2); ctx.fill();
+      if (structure.type === 'barricade') {
+        ctx.translate(x, y);
+        if (structure.facing === 'left' || structure.facing === 'right') ctx.rotate(Math.PI / 2);
+        ctx.strokeStyle = '#785439';
+        ctx.lineWidth = 8;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-29, -7); ctx.lineTo(29, -7); ctx.moveTo(-29, 1); ctx.lineTo(29, 1); ctx.moveTo(-29, 9); ctx.lineTo(29, 9); ctx.stroke();
+        ctx.strokeStyle = '#bd8b58';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(-27, -7); ctx.lineTo(27, -7); ctx.moveTo(-27, 1); ctx.lineTo(27, 1); ctx.moveTo(-27, 9); ctx.lineTo(27, 9); ctx.stroke();
+        ctx.strokeStyle = '#60452f';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(-21, -11); ctx.lineTo(-14, 12); ctx.moveTo(4, -11); ctx.lineTo(12, 12); ctx.stroke();
+      } else if (structure.type === 'spikeTrap') {
+        ctx.fillStyle = '#80633d';
+        ctx.fillRect(x - 25, y - 3, 50, 9);
+        ctx.strokeStyle = '#c3aa73';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        for (let spike = -2; spike <= 2; spike++) {
+          ctx.moveTo(x + spike * 10, y + 1);
+          ctx.lineTo(x + spike * 10 - 4, y - 12);
+          ctx.lineTo(x + spike * 10 + 3, y + 1);
+        }
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = '#75543e';
+        ctx.beginPath(); ctx.moveTo(x - 34, y + 4); ctx.lineTo(x, y - 27); ctx.lineTo(x + 34, y + 4); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#bb8c55';
+        ctx.beginPath(); ctx.moveTo(x - 30, y + 1); ctx.lineTo(x, y - 23); ctx.lineTo(x + 30, y + 1); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#352e26';
+        ctx.fillRect(x - 7, y - 4, 14, 18);
+        ctx.strokeStyle = '#6f543a';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(x - 27, y + 5); ctx.lineTo(x - 27, y + 15); ctx.moveTo(x + 27, y + 5); ctx.lineTo(x + 27, y + 15); ctx.stroke();
+      }
+      if (structure.type === 'barricade') {
+        ctx.fillStyle = '#101915';
+        ctx.fillRect(-18, -24, 36, 3);
+        ctx.fillStyle = '#d69a60';
+        ctx.fillRect(-17, -23, 34 * clamp(structure.health / 100, 0, 1), 1.5);
+      }
+      ctx.restore();
+    }
   }
 
   function drawShallowWater() {
@@ -3332,13 +3702,14 @@
     for (const node of nodes) if (node.y <= state.player.y) drawNode(node, false);
     drawSpecialObjects();
     drawWildlife(false);
-    const hunterInFront = state.nightHunter && state.nightHunter.y > state.player.y;
-    if (!hunterInFront) drawNightHunter();
+    drawStructures(false);
+    for (const zombie of state.zombies) if (zombie.y <= state.player.y) drawNightZombie(zombie);
     drawShallowWater();
     drawPlayer();
+    drawStructures(true);
     drawWildlife(true);
     for (const node of nodes) if (node.y > state.player.y) drawNode(node, true);
-    if (hunterInFront) drawNightHunter();
+    for (const zombie of state.zombies) if (zombie.y > state.player.y) drawNightZombie(zombie);
     drawInteractionHint();
     drawParticles();
     drawNight();
@@ -3456,7 +3827,7 @@
   ui.save.addEventListener('click', () => saveGame(true));
   ui.use.addEventListener('click', useSelected);
   ui.touchAction.addEventListener('click', interact);
-  ui.touchAttack.addEventListener('click', attackHunter);
+  ui.touchAttack.addEventListener('click', attackTarget);
   ui.touchDodge.addEventListener('click', startDodge);
   ui.touchBlock.addEventListener('pointerdown', (event) => {
     event.preventDefault();
@@ -3507,7 +3878,7 @@
       return;
     }
     if (event.code === bindings.attack && !event.repeat) {
-      attackHunter();
+      attackTarget();
       return;
     }
     if (event.code === bindings.dodge && !event.repeat) {
@@ -3558,6 +3929,7 @@
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && state && !paused) setPaused(true);
   });
+  window.addEventListener('pagehide', () => saveGame(false));
 
   for (const button of document.querySelectorAll('[data-move]')) {
     const begin = (event) => { event.preventDefault(); if (!paused) keys.add(bindings[button.dataset.move]); };
@@ -3573,6 +3945,7 @@
   loadAudioPreferences();
   loadControls();
   const initialSave = loadGame();
+  if (initialSave) setSaveStatus('saved', 'Zapis gotowy');
   ui.continue.hidden = !initialSave;
   createTerrain(1);
   requestAnimationFrame(frame);

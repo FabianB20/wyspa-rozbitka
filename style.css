@@ -33,6 +33,13 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outlin
 .small-button:hover { color:#fff; border-color:#8ba68c; background:#ffffff0b; }
 .icon-button { min-width:31px; padding-right:8px; padding-left:8px; color:#dfc587; font-size:15px; line-height:1; }
 .icon-button[aria-pressed="true"] { border-color:#e3b7669c; background:#e3b7661a; }
+.save-status { min-width:86px; color:#91a797; font:8px 'DM Mono',monospace; text-align:right; }
+.save-status::before { display:inline-block; width:6px; height:6px; margin-right:5px; border-radius:50%; background:#789184; content:''; vertical-align:1px; }
+.save-status[data-state="saved"]::before { background:#98c68b; }
+.save-status[data-state="error"] { color:#efa18b; }
+.save-status[data-state="error"]::before { background:#e48770; }
+.save-status[data-state="saving"]::before { background:#e3b766; animation:save-pulse .7s ease-in-out infinite alternate; }
+@keyframes save-pulse { to { opacity:.35; } }
 .game-layout { display:grid; grid-template-columns:minmax(0, 1fr) 310px; gap:18px; padding-top:19px; }
 .scene-column { min-width:0; }
 .scene-frame { position:relative; height:clamp(440px, calc(100vh - 205px), 790px); min-height:440px; overflow:hidden; isolation:isolate; border:1px solid #6b8a7057; border-radius:7px; background:#173d3c; box-shadow:0 18px 50px #061a1b66; }
@@ -443,6 +450,8 @@ body {
   #inventory-button::before { content: "▣"; color: #e2bc73; font-size: 14px; }
   #craft-button::before { content: "⌁"; color: #e2bc73; font-size: 15px; }
   .day-clock { display: none; }
+  .save-status { width: 8px; min-width: 8px; overflow: hidden; font-size: 0; white-space: nowrap; }
+  .save-status::before { margin-right: 0; }
   .scene-frame { height: calc(100dvh - 72px); min-height: 460px; border-radius: 12px; }
   .hud-status { width: 230px; padding: 9px 10px; }
   .hud-top { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; justify-items: stretch; gap: 7px; }
@@ -568,4 +577,17 @@ body {
   .recipe-details { min-height: 320px; margin: 0 14px 14px; }
   .touch-actions { flex-direction: column-reverse; gap: 5px; }
   .combat-action { width: 43px; height: 43px; }
+}
+.panel-dialog, .atlas-dialog { animation: dialog-arrive .24s cubic-bezier(.2,.8,.2,1) both; }
+.atlas-tab::after { transform: scaleX(.65); transition: background-color .18s, transform .18s; }
+.atlas-tab.active::after { transform: scaleX(1); }
+.hotbar-slot.item-gained { animation: hotbar-item-gained .48s ease-out; }
+@keyframes dialog-arrive {
+  from { opacity: 0; transform: translateY(12px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes hotbar-item-gained {
+  0% { transform: scale(.92); filter: brightness(1); }
+  35% { transform: scale(1.09); filter: brightness(1.5); }
+  100% { transform: scale(1); filter: none; }
 }
